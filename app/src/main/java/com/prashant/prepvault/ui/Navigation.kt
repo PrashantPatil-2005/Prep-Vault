@@ -138,7 +138,16 @@ fun PrepVaultNavHost(deepLink: DeepLink? = null, onDeepLinkHandled: () -> Unit =
             // Consume the insets so nested Scaffolds don't pad for the status/nav bars twice.
             modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
         ) {
-            composable<HomeRoute> { HomeScreen() }
+            composable<HomeRoute> {
+                HomeScreen(
+                    onReviseInterview = { navController.navigate(ReviseSessionRoute(ReviseSource.INTERVIEW, it)) },
+                    onOpenInterview = { navController.navigate(InterviewRoute(it)) },
+                    onReviseDue = { navController.navigate(ReviseSessionRoute(ReviseSource.DUE)) },
+                    onOpenDsaDue = { navController.navigate(DsaRoute(DsaTab.DUE)) },
+                    onOpenTopic = { navController.navigate(TopicRoute(it)) },
+                    onOpenSubject = { navController.navigate(SubjectRoute(it)) },
+                )
+            }
             composable<LibraryRoute> {
                 LibraryScreen(onOpenSubject = { navController.navigate(SubjectRoute(it)) })
             }

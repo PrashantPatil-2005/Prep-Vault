@@ -51,6 +51,8 @@ class Repository(db: AppDatabase) {
         topics.oneLinerCandidates(Spaced.dueCutoff()).randomOrNull()
 
     suspend fun randomTopic(): Topic? = topics.random()
+    suspend fun oneLinerCandidates(): List<Topic> = topics.oneLinerCandidates(Spaced.dueCutoff())
+    suspend fun allTopics(): List<Topic> = topics.all()
 
     // ---- Problems ----
     fun observeProblems(): Flow<List<Problem>> = problems.observeAll()

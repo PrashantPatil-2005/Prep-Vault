@@ -1,9 +1,192 @@
 package com.prashant.prepvault.ui.home
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import com.prashant.prepvault.ui.components.PlaceholderScreen
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.prashant.prepvault.data.Interview
+import com.prashant.prepvault.data.SubjectWithCounts
+import com.prashant.prepvault.ui.components.SectionLabel
+import com.prashant.prepvault.ui.components.appViewModel
+import com.prashant.prepvault.ui.components.formatCountdown
+import com.prashant.prepvault.ui.components.formatDateTime
+import kotlinx.coroutines.delay
 
 @Composable
-fun HomeScreen() {
-    PlaceholderScreen(title = "Home", subtitle = "Today's due items and upcoming interviews will show here.")
+fun HomeScreen(
+    onReviseInterview: (Long) -> Unit,
+    onOpenInterview: (Long) -> Unit,
+    onReviseDue: () -> Unit,
+    onOpenDsaDue: () -> Unit,
+    onOpenTopic: (Long) -> Unit,
+    onOpenSubject: (Long) -> Unit,
+    onSettings: (() -> Unit)? = null,
+) {
+    val viewModel = appViewModel { HomeViewModel(it.container.repository) }
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            now = System.currentTimeMillis()
+        }
+    }
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("PrepVault", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                if (onSettings != null) {
+                    IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
+                }
+            }
+        }
+        item {
+            val interview = state.nextInterview
+            if (interview != null) {
+                InterviewCard(interview, now, onRevise = { onReviseInterview(interview.id) }, onOpen = { onOpenInterview(interview.id) })
+            } else if (!state.loading) {
+                OutlinedCard(Modifier.fillMaxWidth()) {
+                    Text(
+                        "No upcoming interviews. Add one in the Interviews tab to get a countdown and reminders.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                DueTile("Topics due", state.dueTopics, Modifier.weight(1f), onReviseDue)
+                DueTile("Problems due", state.dueProblems, Modifier.weight(1f), onOpenDsaDue)
+            }
+        }
+        state.oneLiner?.let { line ->
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+                    modifier = Modifier.fillMaxWidth().clickable { onOpenTopic(line.topic.id) },
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            "Today's one-liner · ${line.subjectName}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        )
+                        Text(line.topic.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                        Text(line.topic.oneLiner, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                    }
+                }
+            }
+        }
+        item { SectionLabel("Progress (topics done)", Modifier.padding(top = 4.dp)) }
+        val withTopics = state.subjects.filter { it.topicCount > 0 }
+        if (withTopics.isEmpty() && !state.loading) {
+            item {
+                Text(
+                    "Add topics in the Library to see progress per subject.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        items(withTopics, key = { it.id }) { SubjectProgress(it, onClick = { onOpenSubject(it.id) }) }
+    }
+}
+
+@Composable
+private fun InterviewCard(interview: Interview, now: Long, onRevise: () -> Unit, onOpen: () -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Next interview", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Text(
+                listOf(interview.company, interview.round).joinToString(" · "),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+            Text(
+                formatCountdown(interview.dateTime, now),
+                style = MaterialTheme.typography.displaySmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+            Text(formatDateTime(interview.dateTime), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Button(onClick = onRevise, modifier = Modifier.padding(top = 8.dp)) {
+                Icon(Icons.Filled.Bolt, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Revise")
+            }
+        }
+    }
+}
+
+@Composable
+private fun DueTile(label: String, count: Int, modifier: Modifier, onClick: () -> Unit) {
+    ElevatedCard(modifier.clickable(onClick = onClick)) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                count.toString(),
+                style = MaterialTheme.typography.headlineLarge,
+                color = if (count > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(label, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+private fun SubjectProgress(subject: SubjectWithCounts, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 4.dp)) {
+        Row {
+            Text(subject.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(
+                "${subject.doneCount}/${subject.topicCount}",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        LinearProgressIndicator(
+            progress = { subject.doneCount.toFloat() / subject.topicCount },
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+        )
+    }
 }

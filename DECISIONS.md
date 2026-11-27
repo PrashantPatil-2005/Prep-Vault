@@ -55,3 +55,10 @@ Choices not covered by CLAUDE.md. Simplest option picked each time.
 - Notification taps open on top of Home, so Back goes to Home. Daily -> topic detail,
   DSA -> DSA tab on Due, interview -> Revise session for that interview.
 - MainActivity is singleTop; a tap while the app is open is delivered via onNewIntent.
+
+## Step 8 - Home
+- "Today's one-liner" on Home is picked from due or low-confidence topics (any topic if none),
+  seeded by today's date so it stays the same all day. It is independent of the notification's pick.
+- Progress bar per subject = topics with status Done / total topics. Subjects with no topics are hidden.
+- Tapping "Topics due" opens a Revise session for everything due; "Problems due" opens DSA on Due.
+- Tapping the interview card opens its detail; the Revise button starts Revise for that interview.

@@ -1,0 +1,64 @@
+package com.prashant.prepvault.ui.home
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.prashant.prepvault.data.Interview
+import com.prashant.prepvault.data.Repository
+import com.prashant.prepvault.data.SubjectWithCounts
+import com.prashant.prepvault.data.Topic
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+data class OneLiner(val topic: Topic, val subjectName: String)
+
+data class HomeUiState(
+    val loading: Boolean = true,
+    val nextInterview: Interview? = null,
+    val dueTopics: Int = 0,
+    val dueProblems: Int = 0,
+    val oneLiner: OneLiner? = null,
+    val subjects: List<SubjectWithCounts> = emptyList(),
+)
+
+class HomeViewModel(private val repository: Repository) : ViewModel() {
+    private val oneLiner = MutableStateFlow<OneLiner?>(null)
+
+    init {
+        refreshOneLiner()
+    }
+
+    val uiState: StateFlow<HomeUiState> = combine(
+        repository.observeUpcomingInterviews(),
+        repository.observeDueTopics(),
+        repository.observeDueProblems(),
+        repository.observeSubjectsWithCounts(),
+        oneLiner,
+    ) { interviews, topics, problems, subjects, line ->
+        HomeUiState(
+            loading = false,
+            nextInterview = interviews.firstOrNull(),
+            dueTopics = topics.size,
+            dueProblems = problems.size,
+            oneLiner = line,
+            subjects = subjects,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
+
+    /**
+     * Today's one-liner: picked from due or low-confidence topics (any topic as fallback),
+     * seeded by the date so it stays the same all day.
+     */
+    fun refreshOneLiner() {
+        viewModelScope.launch {
+            val candidates = repository.oneLinerCandidates().ifEmpty { repository.allTopics() }
+            val topic = candidates.sortedBy { it.id }
+                .randomOrNull(kotlin.random.Random(LocalDate.now().toEpochDay()))
+            oneLiner.value = topic?.let { OneLiner(it, repository.getSubject(it.subjectId)?.name.orEmpty()) }
+        }
+    }
+}

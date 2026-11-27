@@ -24,6 +24,7 @@ interface SubjectDao {
         """
         SELECT s.id, s.name, s.isTemplated,
                COUNT(t.id) AS topicCount,
+               COALESCE(SUM(CASE WHEN t.status = 2 THEN 1 ELSE 0 END), 0) AS doneCount,
                COALESCE(SUM(CASE WHEN t.nextReview IS NOT NULL AND t.nextReview < :cutoff THEN 1 ELSE 0 END), 0) AS dueCount
         FROM subjects s
         LEFT JOIN topics t ON t.subjectId = s.id

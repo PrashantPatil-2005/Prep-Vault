@@ -123,11 +123,12 @@ data class InterviewFocus(
     val subjectId: Long,
 )
 
-/** Library list row: a subject plus how many topics it has and how many are due. */
+/** Library/Home row: a subject plus how many topics it has, how many are done, and how many are due. */
 data class SubjectWithCounts(
     val id: Long,
     val name: String,
     val isTemplated: Boolean,
     val topicCount: Int,
+    val doneCount: Int,
     val dueCount: Int,
 )
