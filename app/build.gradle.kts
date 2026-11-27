@@ -1,3 +1,5 @@
+import java.util.Properties
+
 // AGP 9 compiles Kotlin itself (built-in Kotlin), so no kotlin-android plugin is applied.
 plugins {
     alias(libs.plugins.android.application)
@@ -5,6 +7,16 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
 }
+
+// Personal signing key, kept outside the repo. keystore.properties (git-ignored) holds
+// storeFile, storePassword, keyAlias, keyPassword. Without it, builds fall back to the
+// default Android debug key.
+val keystoreProps = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+val hasPersonalKey = keystoreProps.getProperty("storeFile")?.let { file(it).exists() } == true
+if (!hasPersonalKey) logger.warn("keystore.properties or keystore missing: using the default debug key")
 
 android {
     namespace = "com.prashant.prepvault"
@@ -23,8 +35,23 @@ android {
         versionName = "1.0"
     }
 
+    signingConfigs {
+        if (hasPersonalKey) {
+            create("personal") {
+                storeFile = file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            if (hasPersonalKey) signingConfig = signingConfigs.getByName("personal")
+        }
         release {
+            if (hasPersonalKey) signingConfig = signingConfigs.getByName("personal")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
