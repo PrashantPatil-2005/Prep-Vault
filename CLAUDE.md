@@ -69,3 +69,6 @@ com.prashant.prepvault/
 - Keep forms minimal: only title + oneLiner required when adding a topic
 - Explain any new dependency before adding it
 - Out of scope for v1: login, sync, Drive API, LeetCode import, AI features, widgets
+
+## Git
+- All commits are authored by PrashantPatil-2005 only. Never add Co-Authored-By or other attribution lines.
