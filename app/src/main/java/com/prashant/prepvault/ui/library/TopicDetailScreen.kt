@@ -26,10 +26,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -149,18 +149,23 @@ fun TopicDetailScreen(topicId: Long, onBack: () -> Unit, onEdit: (subjectId: Lon
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ConfidenceSlider(confidence: Int, onChange: (Int) -> Unit) {
-    var value by remember { mutableFloatStateOf(confidence.toFloat()) }
-    LaunchedEffect(confidence) { value = confidence.toFloat() }
+    // SliderState-based Slider (Material 3 1.5): the state holds value, steps and range.
+    val state = rememberSliderState(
+        confidence.toFloat(),
+        Spaced.MAX_CONFIDENCE - Spaced.MIN_CONFIDENCE - 1,
+        Spaced.MIN_CONFIDENCE.toFloat()..Spaced.MAX_CONFIDENCE.toFloat(),
+    )
+    // Keep in sync when confidence changes elsewhere (e.g. a revise session).
+    LaunchedEffect(confidence) { state.value = confidence.toFloat() }
     Column {
-        SectionLabel("Confidence: ${value.roundToInt()}/5")
+        SectionLabel("Confidence: ${state.value.roundToInt()}/5")
         Slider(
-            value = value,
-            onValueChange = { value = it },
-            onValueChangeFinished = { onChange(value.roundToInt()) },
-            valueRange = Spaced.MIN_CONFIDENCE.toFloat()..Spaced.MAX_CONFIDENCE.toFloat(),
-            steps = Spaced.MAX_CONFIDENCE - Spaced.MIN_CONFIDENCE - 1,
+            state,
+            onValueChange = { state.value = it },
+            onValueChangeFinished = { onChange(state.value.roundToInt()) },
         )
     }
 }

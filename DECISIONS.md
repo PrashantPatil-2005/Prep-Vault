@@ -24,6 +24,7 @@ Choices not covered by CLAUDE.md. Simplest option picked each time.
 - Pattern field is free text with a dropdown button listing a fixed preset list plus any custom
   patterns already used. Problems with a blank pattern are grouped under "No pattern".
 - Tapping a problem opens the same sheet in edit mode (with Delete). The link icon opens the URL.
+- The add/edit problem sheet opens fully expanded (half-height state skipped).
 - By-pattern groups are ordered by problem count, largest first.
 
 ## Step 6 - Revise
