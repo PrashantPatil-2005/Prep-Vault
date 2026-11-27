@@ -32,7 +32,9 @@ class PrepVaultApp : Application() {
         super.onCreate()
         container = AppContainer(this)
         NotificationHelper.createChannels(this)
-        container.reminders.ensureDailyScheduled()
+        // Reminders: one-time switch from the old periodic workers after the v3 upgrade,
+        // otherwise a KEEP sync (opening the app never resets a pending reminder).
+        container.reminders.startReminders(container.repository, container.appScope)
         // After the v1 -> v2 upgrade: swap old interview alerts for round alerts, once.
         container.reminders.migrateAlertsIfNeeded({ container.repository.allStates() }, container.appScope)
     }

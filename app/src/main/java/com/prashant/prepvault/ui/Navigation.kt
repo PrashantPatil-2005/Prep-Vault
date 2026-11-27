@@ -89,7 +89,10 @@ private enum class Tab(
 private fun NavDestination.tab(): Tab? = Tab.entries.firstOrNull { tab -> tab.routeClasses.any { hasRoute(it) } }
 
 private fun DeepLink.toRoute(): Any? = when (destination) {
+    DeepLink.HOME -> HomeRoute
     DeepLink.TOPIC -> if (id != 0L) TopicRoute(id) else LibraryRoute
+    DeepLink.SUBJECT -> SubjectRoute(id)
+    DeepLink.APPLICATION -> ApplicationRoute(id)
     DeepLink.DSA_DUE -> DsaRoute(DsaTab.DUE)
     DeepLink.REVISE_APPLICATION -> ReviseSessionRoute(ReviseSource.APPLICATION, id)
     else -> null

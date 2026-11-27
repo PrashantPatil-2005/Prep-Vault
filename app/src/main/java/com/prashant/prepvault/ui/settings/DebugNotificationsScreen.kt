@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.prashant.prepvault.PrepVaultApp
 import com.prashant.prepvault.notify.NotificationHelper
 import com.prashant.prepvault.ui.components.BackButton
@@ -41,6 +42,7 @@ fun DebugNotificationsScreen(onBack: () -> Unit) {
     val reminders = app.container.reminders
     val scope = rememberCoroutineScope()
     var log by remember { mutableStateOf("") }
+    val reminderList by app.container.repository.observeReminders().collectAsStateWithLifecycle(emptyList())
 
     fun queued(name: String) {
         val at = LocalTime.now().plusMinutes(1).format(DateTimeFormatter.ofPattern("h:mm:ss a"))
@@ -65,11 +67,11 @@ fun DebugNotificationsScreen(onBack: () -> Unit) {
                 "Each button fires its notification once, 1 minute from now. Real schedules are not changed.",
                 style = MaterialTheme.typography.bodyMedium,
             )
-            FilledTonalButton(onClick = { reminders.debugDaily(); queued("Daily one-liner") }, Modifier.fillMaxWidth()) {
-                Text("Daily one-liner in 1 min")
-            }
-            FilledTonalButton(onClick = { reminders.debugDsa(); queued("DSA reminder") }, Modifier.fillMaxWidth()) {
-                Text("DSA reminder in 1 min")
+            // One button per reminder (built-in and custom), from the live table.
+            reminderList.forEach { r ->
+                FilledTonalButton(onClick = { reminders.debugReminder(r.id); queued(r.title) }, Modifier.fillMaxWidth()) {
+                    Text("${r.title} in 1 min")
+                }
             }
             FilledTonalButton(
                 onClick = {

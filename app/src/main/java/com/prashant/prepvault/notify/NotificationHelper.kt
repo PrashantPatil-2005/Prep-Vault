@@ -17,7 +17,11 @@ import com.prashant.prepvault.R
 /** Where a notification tap should land. Carried as Intent extras into MainActivity. */
 data class DeepLink(val destination: String, val id: Long = 0) {
     companion object {
+        const val HOME = "home"
         const val TOPIC = "topic"
+        const val SUBJECT = "subject"
+        /** id = application id: opens the application detail. */
+        const val APPLICATION = "application"
         const val DSA_DUE = "dsa_due"
         /** id = application id. */
         const val REVISE_APPLICATION = "revise_application"
@@ -43,9 +47,10 @@ object NotificationHelper {
     const val CHANNEL_DAILY = "daily_one_liner"
     const val CHANNEL_DSA = "dsa_reminder"
     const val CHANNEL_INTERVIEW = "interview_alerts"
+    const val CHANNEL_CUSTOM = "custom_reminders"
 
-    const val ID_DAILY = 1
-    const val ID_DSA = 2
+    /** One notification slot per reminder. */
+    fun reminderNotificationId(reminderId: Long): Int = (100 + reminderId).toInt()
 
     /** One notification slot per round per alert kind. */
     fun roundNotificationId(roundId: Long, kind: Int): Int = (1_000 + roundId * 10 + kind).toInt()
@@ -63,6 +68,9 @@ object NotificationHelper {
                 },
                 NotificationChannel(CHANNEL_INTERVIEW, "Interview alerts", NotificationManager.IMPORTANCE_HIGH).apply {
                     description = "3 days, 1 day and 2 hours before each scheduled round"
+                },
+                NotificationChannel(CHANNEL_CUSTOM, "Custom reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = "Reminders you create in Settings"
                 },
             )
         )

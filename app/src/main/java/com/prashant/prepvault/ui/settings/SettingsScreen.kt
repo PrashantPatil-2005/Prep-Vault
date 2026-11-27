@@ -12,19 +12,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,15 +38,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.prashant.prepvault.data.Reminder
+import com.prashant.prepvault.data.ReminderSchedule
 import com.prashant.prepvault.notify.NotificationHelper
-import com.prashant.prepvault.ui.components.BackButton
 import com.prashant.prepvault.ui.components.ConfirmDialog
+import com.prashant.prepvault.ui.components.BackButton
 import com.prashant.prepvault.ui.components.SectionLabel
 import com.prashant.prepvault.ui.components.appViewModel
-import com.prashant.prepvault.ui.components.formatTime
 import java.time.LocalDate
-
-private enum class TimeTarget { DAILY, DSA }
 
 @Composable
 private fun SettingRow(
@@ -71,14 +71,31 @@ private fun SettingRow(
     }
 }
 
+@Composable
+private fun ReminderRow(reminder: Reminder, onClick: () -> Unit, onToggle: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(reminder.title, style = MaterialTheme.typography.bodyLarge)
+            Text(reminderSummary(reminder), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(reminderNext(reminder), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        }
+        Switch(checked = reminder.enabled, onCheckedChange = onToggle)
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onDebug: () -> Unit) {
     val viewModel = appViewModel { SettingsViewModel(it.container) }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val reminders by viewModel.reminderList.collectAsStateWithLifecycle()
+    val linkOptions by viewModel.linkOptions.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
-    var editing by remember { mutableStateOf<TimeTarget?>(null) }
+    var editing by remember { mutableStateOf<Reminder?>(null) }
     var confirmImport by remember { mutableStateOf<android.net.Uri?>(null) }
     var versionTaps by remember { mutableIntStateOf(0) }
     val notificationsOn = NotificationHelper.canPost(context)
@@ -108,7 +125,6 @@ fun SettingsScreen(onBack: () -> Unit, onDebug: () -> Unit) {
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState())) {
             if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
 
-            SectionLabel("Notifications", Modifier.padding(start = 16.dp, top = 16.dp))
             if (!notificationsOn) {
                 SettingRow("Notifications are off", "Tap to allow them in system settings") {
                     val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -120,15 +136,23 @@ fun SettingsScreen(onBack: () -> Unit, onDebug: () -> Unit) {
                     context.startActivity(intent)
                 }
             }
-            SettingRow(
-                "Daily one-liner", "A topic to remember, every morning",
-                trailing = formatTime(state.dailyHour, state.dailyMinute),
-            ) { editing = TimeTarget.DAILY }
-            SettingRow(
-                "DSA reminder", "Only when problems are due",
-                trailing = formatTime(state.dsaHour, state.dsaMinute),
-            ) { editing = TimeTarget.DSA }
-            SettingRow("Interview alerts", "3 days before at 7 PM, the day before at 8 PM, and 2 hours before")
+
+            Row(Modifier.padding(start = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                SectionLabel("Reminders", Modifier.weight(1f))
+                IconButton(onClick = {
+                    editing = Reminder(title = "", startDate = ReminderSchedule.startOfDay(System.currentTimeMillis()))
+                }) { Icon(Icons.Filled.Add, contentDescription = "Add reminder") }
+            }
+            reminders.forEach { r ->
+                ReminderRow(r, onClick = { editing = r }, onToggle = { on -> viewModel.setEnabled(r, on) })
+            }
+            Text(
+                "Reminders can arrive a few minutes late; Android batches background work to save battery.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+            SettingRow("Interview alerts", "3 days before at 7 PM, the day before at 8 PM, and 2 hours before each scheduled round")
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             SectionLabel("Backup", Modifier.padding(start = 16.dp, top = 8.dp))
@@ -151,21 +175,13 @@ fun SettingsScreen(onBack: () -> Unit, onDebug: () -> Unit) {
         }
     }
 
-    editing?.let { target ->
-        val (h, m) = if (target == TimeTarget.DAILY) state.dailyHour to state.dailyMinute else state.dsaHour to state.dsaMinute
-        val picker = rememberTimePickerState(h, m, android.text.format.DateFormat.is24HourFormat(context))
-        AlertDialog(
-            onDismissRequest = { editing = null },
-            title = { Text(if (target == TimeTarget.DAILY) "Daily one-liner time" else "DSA reminder time") },
-            text = { TimePicker(state = picker) },
-            confirmButton = {
-                TextButton(onClick = {
-                    if (target == TimeTarget.DAILY) viewModel.setDailyTime(picker.hour, picker.minute)
-                    else viewModel.setDsaTime(picker.hour, picker.minute)
-                    editing = null
-                }) { Text("OK") }
-            },
-            dismissButton = { TextButton(onClick = { editing = null }) { Text("Cancel") } },
+    editing?.let { r ->
+        ReminderSheet(
+            reminder = r,
+            linkOptions = linkOptions,
+            onSave = viewModel::saveReminder,
+            onDelete = { viewModel.deleteReminder(r) },
+            onDismiss = { editing = null },
         )
     }
 

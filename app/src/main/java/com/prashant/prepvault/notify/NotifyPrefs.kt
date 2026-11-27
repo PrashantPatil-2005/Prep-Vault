@@ -2,27 +2,39 @@ package com.prashant.prepvault.notify
 
 import android.content.Context
 
-/** Notification times and alert bookkeeping, kept in plain SharedPreferences (no extra dependency). */
+/** Notification bookkeeping, kept in plain SharedPreferences (no extra dependency). */
 class NotifyPrefs(context: Context) {
     private val prefs = context.getSharedPreferences("notify", Context.MODE_PRIVATE)
 
-    var dailyHour: Int
-        get() = prefs.getInt(KEY_DAILY_H, 8)
-        set(v) = prefs.edit().putInt(KEY_DAILY_H, v).apply()
-    var dailyMinute: Int
-        get() = prefs.getInt(KEY_DAILY_M, 30)
-        set(v) = prefs.edit().putInt(KEY_DAILY_M, v).apply()
-    var dsaHour: Int
-        get() = prefs.getInt(KEY_DSA_H, 21)
-        set(v) = prefs.edit().putInt(KEY_DSA_H, v).apply()
-    var dsaMinute: Int
-        get() = prefs.getInt(KEY_DSA_M, 0)
-        set(v) = prefs.edit().putInt(KEY_DSA_M, v).apply()
+    /**
+     * v1/v2 stored the daily one-liner and DSA times here. Read once by Reminders.startReminders
+     * to carry them into the built-in reminders, then cleared. Null = never customised.
+     */
+    val legacyDailyMinutes: Int?
+        get() = legacyMinutes(KEY_DAILY_H, KEY_DAILY_M)
+    val legacyDsaMinutes: Int?
+        get() = legacyMinutes(KEY_DSA_H, KEY_DSA_M)
+
+    fun clearLegacyTimes() {
+        prefs.edit().remove(KEY_DAILY_H).remove(KEY_DAILY_M).remove(KEY_DSA_H).remove(KEY_DSA_M).apply()
+    }
+
+    private fun legacyMinutes(hourKey: String, minuteKey: String): Int? =
+        if (prefs.contains(hourKey) || prefs.contains(minuteKey)) {
+            prefs.getInt(hourKey, 0) * 60 + prefs.getInt(minuteKey, 0)
+        } else {
+            null
+        }
 
     /** 1 = v1 interview alerts, 2 = v2 round alerts. See Reminders.migrateAlertsIfNeeded. */
     var alertsVersion: Int
         get() = prefs.getInt(KEY_ALERTS_VERSION, 1)
         set(v) = prefs.edit().putInt(KEY_ALERTS_VERSION, v).apply()
+
+    /** < 3 = old periodic daily/DSA workers; 3 = reminders table. See Reminders.startReminders. */
+    var remindersVersion: Int
+        get() = prefs.getInt(KEY_REMINDERS_VERSION, 1)
+        set(v) = prefs.edit().putInt(KEY_REMINDERS_VERSION, v).commit().let { }
 
     private companion object {
         const val KEY_DAILY_H = "daily_hour"
@@ -30,5 +42,6 @@ class NotifyPrefs(context: Context) {
         const val KEY_DSA_H = "dsa_hour"
         const val KEY_DSA_M = "dsa_minute"
         const val KEY_ALERTS_VERSION = "alerts_version"
+        const val KEY_REMINDERS_VERSION = "reminders_version"
     }
 }
