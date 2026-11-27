@@ -14,6 +14,7 @@ class Repository(db: AppDatabase) {
     fun observeSubjectsWithCounts(): Flow<List<SubjectWithCounts>> =
         subjects.observeWithCounts(Spaced.dueCutoff())
     suspend fun getSubject(id: Long): Subject? = subjects.get(id)
+    suspend fun allSubjects(): List<Subject> = subjects.all().sortedBy { it.id }
     suspend fun addSubject(name: String, isTemplated: Boolean = false): Long =
         subjects.insert(Subject(name = name.trim(), isTemplated = isTemplated))
     suspend fun deleteSubject(subject: Subject) = subjects.delete(subject)
@@ -76,6 +77,8 @@ class Repository(db: AppDatabase) {
     fun observeUpcomingInterviews(): Flow<List<Interview>> =
         interviews.observeUpcoming(System.currentTimeMillis())
     suspend fun getInterview(id: Long): Interview? = interviews.get(id)
+    fun observeInterview(id: Long): Flow<Interview?> = interviews.observe(id)
+    fun observeFocusSubjects(interviewId: Long): Flow<List<Subject>> = interviews.observeFocusSubjects(interviewId)
     suspend fun focusSubjectIds(interviewId: Long): List<Long> = interviews.focusSubjectIds(interviewId)
 
     /** Insert or update an interview and replace its focus subjects. Returns the interview id. */

@@ -27,6 +27,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.prashant.prepvault.ui.dsa.DsaScreen
 import com.prashant.prepvault.ui.home.HomeScreen
+import com.prashant.prepvault.ui.interviews.InterviewDetailScreen
+import com.prashant.prepvault.ui.interviews.InterviewEditScreen
 import com.prashant.prepvault.ui.interviews.InterviewsScreen
 import com.prashant.prepvault.ui.library.LibraryScreen
 import com.prashant.prepvault.ui.library.SubjectScreen
@@ -47,6 +49,9 @@ import kotlin.reflect.KClass
 /** topicId = 0 means "new topic". */
 @Serializable data class TopicEditRoute(val subjectId: Long, val topicId: Long = 0)
 @Serializable data class TopicRoute(val topicId: Long)
+/** interviewId = 0 means "new interview". */
+@Serializable data class InterviewEditRoute(val interviewId: Long = 0)
+@Serializable data class InterviewRoute(val interviewId: Long)
 
 private enum class Tab(
     val label: String,
@@ -61,7 +66,10 @@ private enum class Tab(
         listOf(LibraryRoute::class, SubjectRoute::class, TopicEditRoute::class, TopicRoute::class),
     ),
     Dsa("DSA", Icons.Filled.Code, DsaRoute, listOf(DsaRoute::class)),
-    Interviews("Interviews", Icons.Filled.Event, InterviewsRoute, listOf(InterviewsRoute::class)),
+    Interviews(
+        "Interviews", Icons.Filled.Event, InterviewsRoute,
+        listOf(InterviewsRoute::class, InterviewRoute::class, InterviewEditRoute::class),
+    ),
     Revise("Revise", Icons.Filled.Bolt, ReviseRoute, listOf(ReviseRoute::class)),
 }
 
@@ -129,7 +137,26 @@ fun PrepVaultNavHost() {
                 )
             }
             composable<DsaRoute> { DsaScreen() }
-            composable<InterviewsRoute> { InterviewsScreen() }
+            composable<InterviewsRoute> {
+                InterviewsScreen(
+                    onAdd = { navController.navigate(InterviewEditRoute()) },
+                    onOpen = { navController.navigate(InterviewRoute(it)) },
+                )
+            }
+            composable<InterviewEditRoute> { entry ->
+                InterviewEditScreen(
+                    interviewId = entry.toRoute<InterviewEditRoute>().interviewId,
+                    onDone = { navController.popBackStack() },
+                )
+            }
+            composable<InterviewRoute> { entry ->
+                InterviewDetailScreen(
+                    interviewId = entry.toRoute<InterviewRoute>().interviewId,
+                    onBack = { navController.popBackStack() },
+                    onEdit = { navController.navigate(InterviewEditRoute(it)) },
+                    onRevise = { navController.navigate(ReviseRoute) },
+                )
+            }
             composable<ReviseRoute> { ReviseScreen() }
         }
     }

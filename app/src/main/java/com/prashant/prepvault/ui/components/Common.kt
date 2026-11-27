@@ -84,3 +84,25 @@ fun formatDateTime(millis: Long): String =
 
 fun formatTime(hour: Int, minute: Int): String =
     java.time.LocalTime.of(hour, minute).format(timeFormat)
+
+/** "in 2d 5h", "in 3h 20m", "in 12m", or "started 1h ago" once the time has passed. */
+fun formatCountdown(target: Long, now: Long = System.currentTimeMillis()): String {
+    val diff = target - now
+    val totalMinutes = kotlin.math.abs(diff) / 60_000
+    val days = totalMinutes / (60 * 24)
+    val hours = (totalMinutes / 60) % 24
+    val minutes = totalMinutes % 60
+    val text = when {
+        days > 0 -> "${days}d ${hours}h"
+        hours > 0 -> "${hours}h ${minutes}m"
+        else -> "${minutes}m"
+    }
+    return if (diff >= 0) "in $text" else "started $text ago"
+}
+
+fun interviewStatusLabel(status: Int): String = when (status) {
+    com.prashant.prepvault.data.InterviewStatus.DONE -> "Done"
+    com.prashant.prepvault.data.InterviewStatus.SELECTED -> "Selected"
+    com.prashant.prepvault.data.InterviewStatus.REJECTED -> "Rejected"
+    else -> "Upcoming"
+}

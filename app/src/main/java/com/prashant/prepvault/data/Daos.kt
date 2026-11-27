@@ -168,6 +168,19 @@ interface InterviewDao {
     @Query("SELECT * FROM interviews WHERE id = :id")
     suspend fun get(id: Long): Interview?
 
+    @Query("SELECT * FROM interviews WHERE id = :id")
+    fun observe(id: Long): Flow<Interview?>
+
+    @Query(
+        """
+        SELECT s.* FROM subjects s
+        JOIN interview_focus f ON f.subjectId = s.id
+        WHERE f.interviewId = :interviewId
+        ORDER BY s.id
+        """
+    )
+    fun observeFocusSubjects(interviewId: Long): Flow<List<Subject>>
+
     @Query("SELECT subjectId FROM interview_focus WHERE interviewId = :interviewId")
     suspend fun focusSubjectIds(interviewId: Long): List<Long>
 
