@@ -24,19 +24,12 @@ class Repository(db: AppDatabase) {
     fun observeDueTopics(): Flow<List<Topic>> = topics.observeDue(Spaced.dueCutoff())
     suspend fun getTopic(id: Long): Topic? = topics.get(id)
 
-    /** New topics start at stage 0, due tomorrow. Templated subjects get the template notes if none given. */
-    suspend fun addTopic(topic: Topic): Long {
-        val subject = subjects.get(topic.subjectId)
-        val notes = if (subject?.isTemplated == true && topic.shortNotes.isBlank()) TEMPLATE_NOTES else topic.shortNotes
-        return topics.insert(
-            topic.copy(
-                id = 0,
-                shortNotes = notes,
-                stage = 0,
-                nextReview = Spaced.newItemNextReview(),
-            )
-        )
-    }
+    /**
+     * New topics start at stage 0, due tomorrow. The add form pre-fills [TEMPLATE_NOTES]
+     * for templated subjects, so whatever the user leaves there is saved as-is.
+     */
+    suspend fun addTopic(topic: Topic): Long =
+        topics.insert(topic.copy(id = 0, stage = 0, nextReview = Spaced.newItemNextReview()))
 
     suspend fun updateTopic(topic: Topic) = topics.update(topic)
     suspend fun deleteTopic(topic: Topic) = topics.delete(topic)

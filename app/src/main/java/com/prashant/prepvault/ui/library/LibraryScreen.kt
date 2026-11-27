@@ -1,5 +1,6 @@
 package com.prashant.prepvault.ui.library
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import com.prashant.prepvault.data.SubjectWithCounts
 
 @Composable
 fun LibraryScreen(
+    onOpenSubject: (Long) -> Unit,
     viewModel: LibraryViewModel = viewModel(factory = LibraryViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -46,7 +48,7 @@ fun LibraryScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(state.subjects, key = { it.id }) { subject ->
-                    SubjectRow(subject)
+                    SubjectRow(subject, onClick = { onOpenSubject(subject.id) })
                 }
             }
         }
@@ -54,9 +56,9 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun SubjectRow(subject: SubjectWithCounts) {
+private fun SubjectRow(subject: SubjectWithCounts, onClick: () -> Unit) {
     val topics = if (subject.topicCount == 1) "1 topic" else "${subject.topicCount} topics"
-    ElevatedCard(Modifier.fillMaxWidth()) {
+    ElevatedCard(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,

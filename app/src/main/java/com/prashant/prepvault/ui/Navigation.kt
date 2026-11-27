@@ -1,5 +1,6 @@
 package com.prashant.prepvault.ui
 
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.LibraryBooks
@@ -16,17 +17,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.prashant.prepvault.ui.dsa.DsaScreen
 import com.prashant.prepvault.ui.home.HomeScreen
 import com.prashant.prepvault.ui.interviews.InterviewsScreen
 import com.prashant.prepvault.ui.library.LibraryScreen
+import com.prashant.prepvault.ui.library.SubjectScreen
+import com.prashant.prepvault.ui.library.TopicDetailScreen
+import com.prashant.prepvault.ui.library.TopicEditScreen
 import com.prashant.prepvault.ui.revise.ReviseScreen
 import kotlinx.serialization.Serializable
 import kotlin.reflect.KClass
@@ -38,32 +43,42 @@ import kotlin.reflect.KClass
 @Serializable data object InterviewsRoute
 @Serializable data object ReviseRoute
 
+@Serializable data class SubjectRoute(val subjectId: Long)
+/** topicId = 0 means "new topic". */
+@Serializable data class TopicEditRoute(val subjectId: Long, val topicId: Long = 0)
+@Serializable data class TopicRoute(val topicId: Long)
+
 private enum class Tab(
     val label: String,
     val icon: ImageVector,
     val route: Any,
-    val routeClass: KClass<*>,
+    /** Routes that highlight this tab: the tab root plus the screens opened from it. */
+    val routeClasses: List<KClass<*>>,
 ) {
-    Home("Home", Icons.Filled.Home, HomeRoute, HomeRoute::class),
-    Library("Library", Icons.AutoMirrored.Filled.LibraryBooks, LibraryRoute, LibraryRoute::class),
-    Dsa("DSA", Icons.Filled.Code, DsaRoute, DsaRoute::class),
-    Interviews("Interviews", Icons.Filled.Event, InterviewsRoute, InterviewsRoute::class),
-    Revise("Revise", Icons.Filled.Bolt, ReviseRoute, ReviseRoute::class),
+    Home("Home", Icons.Filled.Home, HomeRoute, listOf(HomeRoute::class)),
+    Library(
+        "Library", Icons.AutoMirrored.Filled.LibraryBooks, LibraryRoute,
+        listOf(LibraryRoute::class, SubjectRoute::class, TopicEditRoute::class, TopicRoute::class),
+    ),
+    Dsa("DSA", Icons.Filled.Code, DsaRoute, listOf(DsaRoute::class)),
+    Interviews("Interviews", Icons.Filled.Event, InterviewsRoute, listOf(InterviewsRoute::class)),
+    Revise("Revise", Icons.Filled.Bolt, ReviseRoute, listOf(ReviseRoute::class)),
 }
+
+private fun NavDestination.tab(): Tab? = Tab.entries.firstOrNull { tab -> tab.routeClasses.any { hasRoute(it) } }
 
 @Composable
 fun PrepVaultNavHost() {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentDestination = backStackEntry?.destination
+    val currentTab = backStackEntry?.destination?.tab()
 
     Scaffold(
         bottomBar = {
             NavigationBar {
                 Tab.entries.forEach { tab ->
-                    val selected = currentDestination?.hierarchy?.any { it.hasRoute(tab.routeClass) } == true
                     NavigationBarItem(
-                        selected = selected,
+                        selected = tab == currentTab,
                         onClick = {
                             navController.navigate(tab.route) {
                                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -81,10 +96,38 @@ fun PrepVaultNavHost() {
         NavHost(
             navController = navController,
             startDestination = HomeRoute,
-            modifier = Modifier.padding(innerPadding),
+            // Consume the insets so nested Scaffolds don't pad for the status/nav bars twice.
+            modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
         ) {
             composable<HomeRoute> { HomeScreen() }
-            composable<LibraryRoute> { LibraryScreen() }
+            composable<LibraryRoute> {
+                LibraryScreen(onOpenSubject = { navController.navigate(SubjectRoute(it)) })
+            }
+            composable<SubjectRoute> { entry ->
+                val route = entry.toRoute<SubjectRoute>()
+                SubjectScreen(
+                    subjectId = route.subjectId,
+                    onBack = { navController.popBackStack() },
+                    onAddTopic = { navController.navigate(TopicEditRoute(route.subjectId)) },
+                    onOpenTopic = { navController.navigate(TopicRoute(it)) },
+                )
+            }
+            composable<TopicEditRoute> { entry ->
+                val route = entry.toRoute<TopicEditRoute>()
+                TopicEditScreen(
+                    subjectId = route.subjectId,
+                    topicId = route.topicId,
+                    onDone = { navController.popBackStack() },
+                )
+            }
+            composable<TopicRoute> { entry ->
+                val route = entry.toRoute<TopicRoute>()
+                TopicDetailScreen(
+                    topicId = route.topicId,
+                    onBack = { navController.popBackStack() },
+                    onEdit = { subjectId, topicId -> navController.navigate(TopicEditRoute(subjectId, topicId)) },
+                )
+            }
             composable<DsaRoute> { DsaScreen() }
             composable<InterviewsRoute> { InterviewsScreen() }
             composable<ReviseRoute> { ReviseScreen() }
