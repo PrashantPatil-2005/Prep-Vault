@@ -5,11 +5,13 @@ import androidx.lifecycle.viewModelScope
 import com.prashant.prepvault.data.Problem
 import com.prashant.prepvault.data.Repository
 import com.prashant.prepvault.data.Topic
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 sealed interface ReviseCard {
     val key: String
@@ -76,12 +78,25 @@ class ReviseSessionViewModel(
         val card = s.cards.getOrNull(index) ?: return
         _state.update { it.copy(answers = it.answers + (index to gotIt)) }
         viewModelScope.launch {
-            // Re-read so a change made elsewhere since the snapshot isn't overwritten.
-            when (card) {
-                is ReviseCard.TopicCard ->
-                    repository.getTopic(card.topic.id)?.let { repository.reviewTopic(it, gotIt) }
-                is ReviseCard.ProblemCard ->
-                    repository.getProblem(card.problem.id)?.let { repository.reviewProblem(it, gotIt) }
+            // NonCancellable: closing the session right after tapping clears the ViewModel,
+            // which would otherwise cancel this write before it reaches the database.
+            withContext(NonCancellable) {
+                // Re-read so a change made elsewhere since the snapshot isn't overwritten.
+                when (card) {
+                    is ReviseCard.TopicCard -> repository.getTopic(card.topic.id)?.let { current ->
+                        repository.reviewTopic(current, gotIt)
+                        // Show the new confidence on the card instead of the stale snapshot value.
+                        repository.getTopic(current.id)?.let { updated ->
+                            _state.update { s ->
+                                s.copy(cards = s.cards.toMutableList().also { list ->
+                                    list[index] = card.copy(topic = updated)
+                                })
+                            }
+                        }
+                    }
+                    is ReviseCard.ProblemCard ->
+                        repository.getProblem(card.problem.id)?.let { repository.reviewProblem(it, gotIt) }
+                }
             }
         }
     }
