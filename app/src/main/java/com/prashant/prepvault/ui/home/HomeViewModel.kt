@@ -2,7 +2,7 @@ package com.prashant.prepvault.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.prashant.prepvault.data.Interview
+import com.prashant.prepvault.data.RoundWithCompany
 import com.prashant.prepvault.data.Repository
 import com.prashant.prepvault.data.SubjectWithCounts
 import com.prashant.prepvault.data.Topic
@@ -18,7 +18,8 @@ data class OneLiner(val topic: Topic, val subjectName: String)
 
 data class HomeUiState(
     val loading: Boolean = true,
-    val nextInterview: Interview? = null,
+    /** Scheduled rounds of in-progress applications, soonest first. The screen splits on now. */
+    val scheduledRounds: List<RoundWithCompany> = emptyList(),
     val dueTopics: Int = 0,
     val dueProblems: Int = 0,
     val oneLiner: OneLiner? = null,
@@ -33,15 +34,15 @@ class HomeViewModel(private val repository: Repository) : ViewModel() {
     }
 
     val uiState: StateFlow<HomeUiState> = combine(
-        repository.observeUpcomingInterviews(),
+        repository.observeScheduledRounds(),
         repository.observeDueTopics(),
         repository.observeDueProblems(),
         repository.observeSubjectsWithCounts(),
         oneLiner,
-    ) { interviews, topics, problems, subjects, line ->
+    ) { rounds, topics, problems, subjects, line ->
         HomeUiState(
             loading = false,
-            nextInterview = interviews.firstOrNull(),
+            scheduledRounds = rounds,
             dueTopics = topics.size,
             dueProblems = problems.size,
             oneLiner = line,

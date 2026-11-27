@@ -74,17 +74,17 @@ fun DebugNotificationsScreen(onBack: () -> Unit) {
             FilledTonalButton(
                 onClick = {
                     scope.launch {
-                        val interview = app.container.repository.closestInterview()
-                        if (interview == null) {
-                            Toast.makeText(context, "Add an interview first", Toast.LENGTH_SHORT).show()
+                        val round = app.container.repository.closestScheduledRound()
+                        if (round == null) {
+                            Toast.makeText(context, "Schedule a round first", Toast.LENGTH_SHORT).show()
                         } else {
-                            reminders.debugInterview(interview.id)
-                            queued("Interview alert (${interview.company})")
+                            reminders.debugRound(round.roundId)
+                            queued("Round alert (${round.company} · ${round.name})")
                         }
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Interview alert in 1 min") }
+            ) { Text("Round alert in 1 min") }
             if (log.isNotEmpty()) {
                 Text(log, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

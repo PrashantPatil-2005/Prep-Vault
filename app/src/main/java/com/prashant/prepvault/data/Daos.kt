@@ -187,68 +187,133 @@ interface ProblemDao {
 }
 
 @Dao
-interface InterviewDao {
-    @Query("SELECT * FROM interviews ORDER BY dateTime ASC")
-    fun observeAll(): Flow<List<Interview>>
+interface ApplicationDao {
+    // ---- Applications ----
+    @Query("SELECT * FROM applications ORDER BY createdAt DESC, id DESC")
+    fun observeAll(): Flow<List<Application>>
 
-    @Query("SELECT * FROM interviews WHERE status = 0 AND dateTime >= :now ORDER BY dateTime ASC")
-    fun observeUpcoming(now: Long): Flow<List<Interview>>
+    @Query("SELECT * FROM applications WHERE id = :id")
+    fun observe(id: Long): Flow<Application?>
 
-    @Query("SELECT * FROM interviews WHERE id = :id")
-    suspend fun get(id: Long): Interview?
+    @Query("SELECT * FROM applications WHERE id = :id")
+    suspend fun get(id: Long): Application?
 
-    @Query("SELECT * FROM interviews WHERE id = :id")
-    fun observe(id: Long): Flow<Interview?>
+    @Query("SELECT * FROM applications")
+    suspend fun all(): List<Application>
 
-    /** Next upcoming interview, or the closest past one if none is ahead. */
-    @Query("SELECT * FROM interviews ORDER BY (dateTime >= :now) DESC, ABS(dateTime - :now) ASC LIMIT 1")
-    suspend fun closest(now: Long): Interview?
+    @Insert
+    suspend fun insert(application: Application): Long
+
+    @Update
+    suspend fun update(application: Application)
+
+    @Delete
+    suspend fun delete(application: Application)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(applications: List<Application>)
+
+    /** Cascades to rounds and application_focus. Used by backup import. */
+    @Query("DELETE FROM applications")
+    suspend fun deleteAll()
+
+    // ---- Rounds ----
+    @Query("SELECT * FROM rounds ORDER BY applicationId, position")
+    fun observeAllRounds(): Flow<List<Round>>
+
+    @Query("SELECT * FROM rounds WHERE applicationId = :applicationId ORDER BY position")
+    fun observeRounds(applicationId: Long): Flow<List<Round>>
+
+    @Query("SELECT * FROM rounds WHERE applicationId = :applicationId ORDER BY position")
+    suspend fun rounds(applicationId: Long): List<Round>
+
+    @Query("SELECT * FROM rounds WHERE id = :id")
+    suspend fun getRound(id: Long): Round?
+
+    @Query("SELECT * FROM rounds")
+    suspend fun allRounds(): List<Round>
+
+    @Insert
+    suspend fun insertRound(round: Round): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertRounds(rounds: List<Round>)
+
+    @Update
+    suspend fun updateRounds(rounds: List<Round>)
+
+    @Delete
+    suspend fun deleteRound(round: Round)
+
+    /**
+     * Scheduled rounds of in-progress applications, soonest first, including past ones
+     * (result pending). Callers split on dateTime >= now.
+     */
+    @Query(
+        """
+        SELECT r.id AS roundId, r.applicationId, r.name, r.dateTime, a.company
+        FROM rounds r JOIN applications a ON a.id = r.applicationId
+        WHERE a.status = 0 AND r.status = 1 AND r.dateTime IS NOT NULL
+        ORDER BY r.dateTime ASC
+        """
+    )
+    fun observeScheduledRounds(): Flow<List<RoundWithCompany>>
 
     @Query(
         """
+        SELECT r.id AS roundId, r.applicationId, r.name, r.dateTime, a.company
+        FROM rounds r JOIN applications a ON a.id = r.applicationId
+        WHERE a.status = 0 AND r.status = 1 AND r.dateTime IS NOT NULL
+        ORDER BY (r.dateTime >= :now) DESC, ABS(r.dateTime - :now) ASC
+        LIMIT 1
+        """
+    )
+    suspend fun closestScheduledRound(now: Long): RoundWithCompany?
+
+    /** Replace all rounds of one application (used by flow changes, reorder, undo). */
+    @Transaction
+    suspend fun replaceRounds(application: Application, rounds: List<Round>) {
+        update(application)
+        val keep = rounds.map { it.id }.toSet()
+        rounds(application.id).filter { it.id !in keep }.forEach { deleteRound(it) }
+        upsertRounds(rounds)
+    }
+
+    // ---- Focus ----
+    @Query(
+        """
         SELECT s.* FROM subjects s
-        JOIN interview_focus f ON f.subjectId = s.id
-        WHERE f.interviewId = :interviewId
+        JOIN application_focus f ON f.subjectId = s.id
+        WHERE f.applicationId = :applicationId
         ORDER BY s.id
         """
     )
-    fun observeFocusSubjects(interviewId: Long): Flow<List<Subject>>
+    fun observeFocusSubjects(applicationId: Long): Flow<List<Subject>>
 
-    @Query("SELECT subjectId FROM interview_focus WHERE interviewId = :interviewId")
-    suspend fun focusSubjectIds(interviewId: Long): List<Long>
+    @Query("SELECT subjectId FROM application_focus WHERE applicationId = :applicationId")
+    suspend fun focusSubjectIds(applicationId: Long): List<Long>
 
-    @Query("SELECT * FROM interviews")
-    suspend fun all(): List<Interview>
-
-    @Query("SELECT * FROM interview_focus")
-    suspend fun allFocus(): List<InterviewFocus>
-
-    @Insert
-    suspend fun insert(interview: Interview): Long
-
-    @Update
-    suspend fun update(interview: Interview)
-
-    @Delete
-    suspend fun delete(interview: Interview)
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertAll(interviews: List<Interview>)
-
-    /** Cascades to interview_focus. Used by backup import. */
-    @Query("DELETE FROM interviews")
-    suspend fun deleteAll()
+    @Query("SELECT * FROM application_focus")
+    suspend fun allFocus(): List<ApplicationFocus>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertFocus(focus: List<InterviewFocus>)
+    suspend fun insertFocus(focus: List<ApplicationFocus>)
 
-    @Query("DELETE FROM interview_focus WHERE interviewId = :interviewId")
-    suspend fun clearFocus(interviewId: Long)
+    @Query("DELETE FROM application_focus WHERE applicationId = :applicationId")
+    suspend fun clearFocus(applicationId: Long)
 
-    /** Replace the focus subjects of one interview in a single transaction. */
     @Transaction
-    suspend fun setFocus(interviewId: Long, subjectIds: List<Long>) {
-        clearFocus(interviewId)
-        insertFocus(subjectIds.map { InterviewFocus(interviewId, it) })
+    suspend fun setFocus(applicationId: Long, subjectIds: List<Long>) {
+        clearFocus(applicationId)
+        insertFocus(subjectIds.map { ApplicationFocus(applicationId, it) })
+    }
+
+    /** New application with its default rounds and focus, in one transaction. */
+    @Transaction
+    suspend fun create(application: Application, roundNames: List<String>, subjectIds: List<Long>): Long {
+        val id = insert(application)
+        roundNames.forEachIndexed { i, name -> insertRound(Round(applicationId = id, position = i, name = name)) }
+        insertFocus(subjectIds.map { ApplicationFocus(id, it) })
+        return id
     }
 }

@@ -1,13 +1,14 @@
 package com.prashant.prepvault.data
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 
 /** Single entry point for ViewModels. Thin wrapper over the DAOs plus spaced-revision logic. */
 class Repository(db: AppDatabase) {
     private val subjects = db.subjectDao()
     private val topics = db.topicDao()
     private val problems = db.problemDao()
-    private val interviews = db.interviewDao()
+    private val apps = db.applicationDao()
 
     // ---- Subjects ----
     fun observeSubjects(): Flow<List<Subject>> = subjects.observeAll()
@@ -76,33 +77,107 @@ class Repository(db: AppDatabase) {
         problems.update(problem.copy(stage = r.stage, nextReview = r.nextReview, lastReviewed = r.lastReviewed))
     }
 
-    // ---- Interviews ----
-    fun observeInterviews(): Flow<List<Interview>> = interviews.observeAll()
-    fun observeUpcomingInterviews(): Flow<List<Interview>> =
-        interviews.observeUpcoming(System.currentTimeMillis())
-    suspend fun getInterview(id: Long): Interview? = interviews.get(id)
-    suspend fun closestInterview(): Interview? = interviews.closest(System.currentTimeMillis())
-    fun observeInterview(id: Long): Flow<Interview?> = interviews.observe(id)
-    fun observeFocusSubjects(interviewId: Long): Flow<List<Subject>> = interviews.observeFocusSubjects(interviewId)
-    suspend fun focusSubjectIds(interviewId: Long): List<Long> = interviews.focusSubjectIds(interviewId)
+    // ---- Applications and rounds ----
+    // Alerts are not scheduled here (no Context); callers run Reminders.syncApplication after changes.
 
-    /** Insert or update an interview and replace its focus subjects. Returns the interview id. */
-    suspend fun saveInterview(interview: Interview, focusSubjectIds: List<Long>): Long {
-        val id = if (interview.id == 0L) {
-            interviews.insert(interview)
-        } else {
-            interviews.update(interview)
-            interview.id
+    fun observeApplicationsWithRounds(): Flow<List<ApplicationWithRounds>> =
+        combine(apps.observeAll(), apps.observeAllRounds()) { list, rounds ->
+            val byApp = rounds.groupBy { it.applicationId }
+            list.map { ApplicationWithRounds(it, RoundFlow.ordered(byApp[it.id].orEmpty())) }
         }
-        interviews.setFocus(id, focusSubjectIds)
-        return id
+
+    fun observeApplication(id: Long): Flow<Application?> = apps.observe(id)
+    fun observeRounds(applicationId: Long): Flow<List<Round>> = apps.observeRounds(applicationId)
+    fun observeFocusSubjects(applicationId: Long): Flow<List<Subject>> = apps.observeFocusSubjects(applicationId)
+    suspend fun focusSubjectIds(applicationId: Long): List<Long> = apps.focusSubjectIds(applicationId)
+    suspend fun getApplication(id: Long): Application? = apps.get(id)
+    suspend fun getRound(id: Long): Round? = apps.getRound(id)
+
+    /** Scheduled rounds of in-progress applications, soonest first (past ones = result pending). */
+    fun observeScheduledRounds(): Flow<List<RoundWithCompany>> = apps.observeScheduledRounds()
+    suspend fun closestScheduledRound(): RoundWithCompany? = apps.closestScheduledRound(System.currentTimeMillis())
+
+    suspend fun state(applicationId: Long): RoundFlow.State? =
+        apps.get(applicationId)?.let { RoundFlow.State(it, apps.rounds(applicationId)) }
+
+    suspend fun allStates(): List<RoundFlow.State> {
+        val byApp = apps.allRounds().groupBy { it.applicationId }
+        return apps.all().map { RoundFlow.State(it, RoundFlow.ordered(byApp[it.id].orEmpty())) }
     }
 
-    suspend fun deleteInterview(interview: Interview) = interviews.delete(interview)
+    /** New application with the default rounds (OA, Technical 1, Technical 2, HR). Returns its id. */
+    suspend fun createApplication(application: Application, focusSubjectIds: List<Long>): Long =
+        apps.create(
+            application.copy(id = 0, createdAt = System.currentTimeMillis()),
+            RoundNames.DEFAULTS,
+            focusSubjectIds,
+        )
 
-    /** Revise-for-interview: ALL topics in focus subjects, plus all problems if DSA is a focus. */
-    suspend fun revisionQueueForInterview(interviewId: Long): Pair<List<Topic>, List<Problem>> =
-        revisionQueueForSubjects(interviews.focusSubjectIds(interviewId))
+    suspend fun updateApplication(application: Application, focusSubjectIds: List<Long>) {
+        apps.update(application)
+        apps.setFocus(application.id, focusSubjectIds)
+    }
+
+    /** Overall status set by hand: rounds are not touched. */
+    suspend fun setApplicationStatus(applicationId: Long, status: Int) {
+        apps.get(applicationId)?.let { apps.update(it.copy(status = status)) }
+    }
+
+    suspend fun deleteApplication(application: Application) = apps.delete(application)
+
+    /** Writes an application and its full round list (flow changes, reorder, undo). */
+    suspend fun saveState(state: RoundFlow.State) =
+        apps.replaceRounds(state.application, RoundFlow.renumber(state.rounds))
+
+    /**
+     * Applies RoundFlow to a round status change. Returns (before, after) so the UI can offer
+     * Undo by saving `before` again.
+     */
+    suspend fun setRoundStatus(roundId: Long, status: Int): Pair<RoundFlow.State, RoundFlow.State>? {
+        val round = apps.getRound(roundId) ?: return null
+        val before = state(round.applicationId) ?: return null
+        val after = RoundFlow.applyStatus(before, roundId, status)
+        saveState(after)
+        return before to after
+    }
+
+    /** Saves edits to one round (name, date, notes, status). Status changes go through RoundFlow. */
+    suspend fun updateRound(edited: Round) {
+        val before = state(edited.applicationId) ?: return
+        val old = before.rounds.firstOrNull { it.id == edited.id } ?: return
+        val withEdit = before.copy(rounds = before.rounds.map { if (it.id == edited.id) edited.copy(status = old.status) else it })
+        val after = if (edited.status != old.status) RoundFlow.applyStatus(withEdit, edited.id, edited.status) else withEdit
+        saveState(after)
+    }
+
+    suspend fun scheduleRound(roundId: Long, dateTime: Long?) {
+        val round = apps.getRound(roundId) ?: return
+        val before = state(round.applicationId) ?: return
+        saveState(before.copy(rounds = before.rounds.map { if (it.id == roundId) RoundFlow.withDate(it, dateTime) else it }))
+    }
+
+    /** Adds a round at the end. Returns its id. */
+    suspend fun addRound(applicationId: Long, name: String, dateTime: Long?, notes: String): Long {
+        val position = apps.rounds(applicationId).size
+        val round = RoundFlow.withDate(Round(applicationId = applicationId, position = position, name = name.trim()), dateTime)
+        return apps.insertRound(round.copy(notes = notes))
+    }
+
+    suspend fun deleteRound(roundId: Long) {
+        val round = apps.getRound(roundId) ?: return
+        val before = state(round.applicationId) ?: return
+        saveState(before.copy(rounds = before.rounds.filter { it.id != roundId }))
+    }
+
+    suspend fun moveRound(roundId: Long, delta: Int) {
+        val round = apps.getRound(roundId) ?: return
+        val before = state(round.applicationId) ?: return
+        saveState(before.copy(rounds = RoundFlow.move(before.rounds, roundId, delta)))
+    }
+
+    /** Revise-for-application: ALL topics in focus subjects, plus all problems if DSA is a focus. */
+    suspend fun revisionQueueForApplication(applicationId: Long): Pair<List<Topic>, List<Problem>> =
+        revisionQueueForSubjects(apps.focusSubjectIds(applicationId))
 
     /** One subject: all its topics in revision order, plus all problems when it is DSA. */
     suspend fun revisionQueueForSubject(subjectId: Long): Pair<List<Topic>, List<Problem>> =

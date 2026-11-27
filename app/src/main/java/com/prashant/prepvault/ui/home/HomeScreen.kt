@@ -35,7 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.prashant.prepvault.data.Interview
+import com.prashant.prepvault.data.RoundWithCompany
 import com.prashant.prepvault.data.SubjectWithCounts
 import com.prashant.prepvault.ui.components.SectionLabel
 import com.prashant.prepvault.ui.components.appViewModel
@@ -45,8 +45,8 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun HomeScreen(
-    onReviseInterview: (Long) -> Unit,
-    onOpenInterview: (Long) -> Unit,
+    onReviseApplication: (Long) -> Unit,
+    onOpenApplication: (Long) -> Unit,
     onReviseDue: () -> Unit,
     onOpenDsaDue: () -> Unit,
     onOpenTopic: (Long) -> Unit,
@@ -78,13 +78,26 @@ fun HomeScreen(
             }
         }
         item {
-            val interview = state.nextInterview
-            if (interview != null) {
-                InterviewCard(interview, now, onRevise = { onReviseInterview(interview.id) }, onOpen = { onOpenInterview(interview.id) })
-            } else if (!state.loading) {
-                OutlinedCard(Modifier.fillMaxWidth()) {
+            // Only rounds still ahead get a countdown; past scheduled rounds are "result pending".
+            val next = state.scheduledRounds.firstOrNull { (it.dateTime ?: 0) >= now }
+            val pending = state.scheduledRounds.firstOrNull { (it.dateTime ?: 0) < now }
+            when {
+                next != null -> NextRoundCard(
+                    next, now,
+                    onRevise = { onReviseApplication(next.applicationId) },
+                    onOpen = { onOpenApplication(next.applicationId) },
+                )
+                pending != null -> OutlinedCard(Modifier.fillMaxWidth().clickable { onOpenApplication(pending.applicationId) }) {
                     Text(
-                        "No upcoming interviews. Add one in the Interviews tab to get a countdown and reminders.",
+                        "Result pending: ${pending.company} ${pending.name}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+                !state.loading -> OutlinedCard(Modifier.fillMaxWidth()) {
+                    Text(
+                        "No scheduled rounds. Add an application in the Interviews tab and set a round's date to get a countdown and reminders.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(16.dp),
@@ -132,24 +145,25 @@ fun HomeScreen(
 }
 
 @Composable
-private fun InterviewCard(interview: Interview, now: Long, onRevise: () -> Unit, onOpen: () -> Unit) {
+private fun NextRoundCard(round: RoundWithCompany, now: Long, onRevise: () -> Unit, onOpen: () -> Unit) {
+    val at = round.dateTime ?: return
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Next interview", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Text("Next round", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
             Text(
-                listOf(interview.company, interview.round).joinToString(" · "),
+                "${round.company} · ${round.name}",
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
             Text(
-                formatCountdown(interview.dateTime, now),
+                formatCountdown(at, now),
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
-            Text(formatDateTime(interview.dateTime), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Text(formatDateTime(at), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
             Button(onClick = onRevise, modifier = Modifier.padding(top = 8.dp)) {
                 Icon(Icons.Filled.Bolt, contentDescription = null)
                 Spacer(Modifier.width(8.dp))

@@ -33,9 +33,9 @@ import com.prashant.prepvault.ui.dsa.DsaTab
 import com.prashant.prepvault.ui.settings.DebugNotificationsScreen
 import com.prashant.prepvault.ui.settings.SettingsScreen
 import com.prashant.prepvault.ui.home.HomeScreen
-import com.prashant.prepvault.ui.interviews.InterviewDetailScreen
-import com.prashant.prepvault.ui.interviews.InterviewEditScreen
-import com.prashant.prepvault.ui.interviews.InterviewsScreen
+import com.prashant.prepvault.ui.interviews.ApplicationDetailScreen
+import com.prashant.prepvault.ui.interviews.ApplicationEditScreen
+import com.prashant.prepvault.ui.interviews.ApplicationsScreen
 import com.prashant.prepvault.ui.library.LibraryScreen
 import com.prashant.prepvault.ui.library.SubjectScreen
 import com.prashant.prepvault.ui.library.TopicDetailScreen
@@ -58,10 +58,10 @@ import kotlin.reflect.KClass
 /** topicId = 0 means "new topic". */
 @Serializable data class TopicEditRoute(val subjectId: Long, val topicId: Long = 0)
 @Serializable data class TopicRoute(val topicId: Long)
-/** interviewId = 0 means "new interview". */
-@Serializable data class InterviewEditRoute(val interviewId: Long = 0)
-@Serializable data class InterviewRoute(val interviewId: Long)
-/** Full-screen card pager. source = ReviseSource.*; id is the subject or interview id (0 for due). */
+/** applicationId = 0 means "new application". */
+@Serializable data class ApplicationEditRoute(val applicationId: Long = 0)
+@Serializable data class ApplicationRoute(val applicationId: Long)
+/** Full-screen card pager. source = ReviseSource.*; id is the subject or application id (0 for due). */
 @Serializable data class ReviseSessionRoute(val source: String, val id: Long = 0, val deep: Boolean = false)
 @Serializable data object DebugNotificationsRoute
 @Serializable data object SettingsRoute
@@ -81,7 +81,7 @@ private enum class Tab(
     Dsa("DSA", Icons.Filled.Code, DsaRoute(), listOf(DsaRoute::class)),
     Interviews(
         "Interviews", Icons.Filled.Event, InterviewsRoute,
-        listOf(InterviewsRoute::class, InterviewRoute::class, InterviewEditRoute::class),
+        listOf(InterviewsRoute::class, ApplicationRoute::class, ApplicationEditRoute::class),
     ),
     Revise("Revise", Icons.Filled.Bolt, ReviseRoute, listOf(ReviseRoute::class, DebugNotificationsRoute::class)),
 }
@@ -91,7 +91,7 @@ private fun NavDestination.tab(): Tab? = Tab.entries.firstOrNull { tab -> tab.ro
 private fun DeepLink.toRoute(): Any? = when (destination) {
     DeepLink.TOPIC -> if (id != 0L) TopicRoute(id) else LibraryRoute
     DeepLink.DSA_DUE -> DsaRoute(DsaTab.DUE)
-    DeepLink.REVISE_INTERVIEW -> ReviseSessionRoute(ReviseSource.INTERVIEW, id)
+    DeepLink.REVISE_APPLICATION -> ReviseSessionRoute(ReviseSource.APPLICATION, id)
     else -> null
 }
 
@@ -142,8 +142,8 @@ fun PrepVaultNavHost(deepLink: DeepLink? = null, onDeepLinkHandled: () -> Unit =
         ) {
             composable<HomeRoute> {
                 HomeScreen(
-                    onReviseInterview = { navController.navigate(ReviseSessionRoute(ReviseSource.INTERVIEW, it)) },
-                    onOpenInterview = { navController.navigate(InterviewRoute(it)) },
+                    onReviseApplication = { navController.navigate(ReviseSessionRoute(ReviseSource.APPLICATION, it)) },
+                    onOpenApplication = { navController.navigate(ApplicationRoute(it)) },
                     onReviseDue = { navController.navigate(ReviseSessionRoute(ReviseSource.DUE)) },
                     onOpenDsaDue = { navController.navigate(DsaRoute(DsaTab.DUE)) },
                     onOpenTopic = { navController.navigate(TopicRoute(it)) },
@@ -187,23 +187,33 @@ fun PrepVaultNavHost(deepLink: DeepLink? = null, onDeepLinkHandled: () -> Unit =
             }
             composable<DsaRoute> { entry -> DsaScreen(initialTab = entry.toRoute<DsaRoute>().tab) }
             composable<InterviewsRoute> {
-                InterviewsScreen(
-                    onAdd = { navController.navigate(InterviewEditRoute()) },
-                    onOpen = { navController.navigate(InterviewRoute(it)) },
+                ApplicationsScreen(
+                    onAdd = { navController.navigate(ApplicationEditRoute()) },
+                    onOpen = { navController.navigate(ApplicationRoute(it)) },
                 )
             }
-            composable<InterviewEditRoute> { entry ->
-                InterviewEditScreen(
-                    interviewId = entry.toRoute<InterviewEditRoute>().interviewId,
-                    onDone = { navController.popBackStack() },
-                )
-            }
-            composable<InterviewRoute> { entry ->
-                InterviewDetailScreen(
-                    interviewId = entry.toRoute<InterviewRoute>().interviewId,
+            composable<ApplicationEditRoute> { entry ->
+                ApplicationEditScreen(
+                    applicationId = entry.toRoute<ApplicationEditRoute>().applicationId,
                     onBack = { navController.popBackStack() },
-                    onEdit = { navController.navigate(InterviewEditRoute(it)) },
-                    onRevise = { navController.navigate(ReviseSessionRoute(ReviseSource.INTERVIEW, it)) },
+                    onSaved = { id, isNew ->
+                        if (isNew) {
+                            // New application: replace the form with its detail screen.
+                            navController.navigate(ApplicationRoute(id)) {
+                                popUpTo<ApplicationEditRoute> { inclusive = true }
+                            }
+                        } else {
+                            navController.popBackStack()
+                        }
+                    },
+                )
+            }
+            composable<ApplicationRoute> { entry ->
+                ApplicationDetailScreen(
+                    applicationId = entry.toRoute<ApplicationRoute>().applicationId,
+                    onBack = { navController.popBackStack() },
+                    onEdit = { navController.navigate(ApplicationEditRoute(it)) },
+                    onRevise = { navController.navigate(ReviseSessionRoute(ReviseSource.APPLICATION, it)) },
                 )
             }
             composable<ReviseSessionRoute> { entry ->

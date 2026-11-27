@@ -83,8 +83,8 @@ fun ReviseSessionScreen(source: String, id: Long, deep: Boolean, onClose: () -> 
         if (state.cards.isEmpty()) {
             Column(Modifier.padding(padding).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 EmptyState(
-                    if (source == ReviseSource.INTERVIEW) {
-                        "Nothing to revise.\nAdd focus subjects to this interview, or topics to those subjects."
+                    if (source == ReviseSource.APPLICATION) {
+                        "Nothing to revise.\nAdd focus subjects to this application, or topics to those subjects."
                     } else {
                         "Nothing to revise here yet."
                     },

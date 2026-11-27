@@ -19,7 +19,8 @@ data class DeepLink(val destination: String, val id: Long = 0) {
     companion object {
         const val TOPIC = "topic"
         const val DSA_DUE = "dsa_due"
-        const val REVISE_INTERVIEW = "revise_interview"
+        /** id = application id. */
+        const val REVISE_APPLICATION = "revise_application"
 
         private const val EXTRA_DEST = "com.prashant.prepvault.DEST"
         private const val EXTRA_ID = "com.prashant.prepvault.ID"
@@ -46,8 +47,8 @@ object NotificationHelper {
     const val ID_DAILY = 1
     const val ID_DSA = 2
 
-    /** One notification slot per interview per alert kind. */
-    fun interviewNotificationId(interviewId: Long, kind: Int): Int = (1_000 + interviewId * 10 + kind).toInt()
+    /** One notification slot per round per alert kind. */
+    fun roundNotificationId(roundId: Long, kind: Int): Int = (1_000 + roundId * 10 + kind).toInt()
 
     fun createChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -61,7 +62,7 @@ object NotificationHelper {
                     description = "Evening nudge when DSA problems are due"
                 },
                 NotificationChannel(CHANNEL_INTERVIEW, "Interview alerts", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "3 days, 1 day and 2 hours before an interview"
+                    description = "3 days, 1 day and 2 hours before each scheduled round"
                 },
             )
         )

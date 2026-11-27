@@ -11,7 +11,7 @@ Choices not covered by CLAUDE.md. Simplest option picked each time.
 - Confidence slider saves when the finger is lifted, not on every tick.
 - Detail screens (subject, topic, forms) keep the bottom bar visible; the owning tab stays highlighted.
 
-## Step 4 - Interviews
+## Step 4 - Interviews (superseded by "Multi-round interview process" below)
 - Upcoming tab = status Upcoming AND scheduled today or later (soonest first). Everything else
   (marked done/selected/rejected, or a past day) goes to Past (newest first).
 - Only company is required in the interview form. New interviews default to tomorrow 10:00, Technical.
@@ -74,3 +74,36 @@ Choices not covered by CLAUDE.md. Simplest option picked each time.
   subjects or from a newer version is rejected. Orphan rows (bad foreign keys) are dropped.
 - Notification time prefs are NOT part of the backup (device settings, not data).
 - The hidden debug screen is also reachable by tapping "Version" in Settings 5 times.
+
+## Multi-round interview process (Room v2, app 1.1)
+Replaces the step 4 interview decisions above: one Application per company with ordered Rounds.
+- Migration: old "done" -> round CLEARED, application IN_PROGRESS (no automatic OFFER; add the next
+  round by hand). Old notes go to application notes; round notes start empty; createdAt = migration
+  time; application id = round id = old interview id.
+- NOT_CLEARED: later rounds still NOT_SCHEDULED/SCHEDULED become SKIPPED (dates kept). No separate
+  CANCELLED status.
+- RoundFlow rules apply on every round status change (buttons and the round edit sheet). The
+  "Schedule <next>?" prompt only follows the Cleared button, and only when the next round is
+  NOT_SCHEDULED. A mistaken Cleared is fixed with Undo, or by hand afterwards.
+- Undo: snackbar for 5 s (Indefinite + timeout; Short is 4 s, Long 10 s). Undo saves the snapshot
+  taken before RoundFlow ran, so application and rounds come back exactly, then re-syncs alerts.
+  The schedule prompt appears only after the Undo window closes without Undo, because a dialog
+  would block the snackbar.
+- Result pending: SCHEDULED round whose dateTime is past. Display only. The Interviews list shows
+  Cleared / Not cleared on the card when the current round is pending.
+- Home: next round = first SCHEDULED round (in-progress applications) with dateTime >= now, checked
+  every 30 s on screen. If only past ones exist: "Result pending: <Company> <Round>".
+- Only IN_PROGRESS applications get alerts. Setting OFFER/REJECTED/WITHDRAWN by hand cancels them.
+- Reorder with up/down arrows in the round sheet (no drag-and-drop library).
+- New applications start with OA, Technical 1, Technical 2, HR, all NOT_SCHEDULED. Saving a new
+  application opens its detail screen. Status chips show only when editing an existing one.
+- Setting a date on a NOT_SCHEDULED round makes it SCHEDULED; clearing the date of a SCHEDULED
+  round makes it NOT_SCHEDULED.
+- Old v1 interview alerts are cancelled and round alerts scheduled once after the upgrade
+  (NotifyPrefs.alertsVersion = 2). The bulk cancel is awaited before re-enqueueing.
+- Round writes, Undo and deletes run on an app-wide scope so they finish even if the screen closes.
+- versionCode 2 / versionName 1.1. Tab label stays "Interviews"; code stays in ui/interviews and
+  notify/InterviewAlertWorker.kt (now one alert per round).
+- Backup v2 = {version 2, exportedAt, subjects, topics, problems, applications, rounds,
+  applicationFocus}. v1 files are read with the old shape and converted with the migration mapping
+  (createdAt = the backup's exportedAt).

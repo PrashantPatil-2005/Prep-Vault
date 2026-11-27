@@ -53,9 +53,9 @@ class ReviseSessionViewModel(
     init {
         viewModelScope.launch {
             val (title, queue) = when (source) {
-                ReviseSource.INTERVIEW -> {
-                    val interview = repository.getInterview(id)
-                    "Revise · ${interview?.company ?: "interview"}" to repository.revisionQueueForInterview(id)
+                ReviseSource.APPLICATION -> {
+                    val app = repository.getApplication(id)
+                    "Revise · ${app?.company ?: "application"}" to repository.revisionQueueForApplication(id)
                 }
                 ReviseSource.SUBJECT -> {
                     val subject = repository.getSubject(id)

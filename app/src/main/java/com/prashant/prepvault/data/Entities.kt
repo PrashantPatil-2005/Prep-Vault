@@ -77,42 +77,84 @@ data class Problem(
     val lastReviewed: Long? = null,
 )
 
-object InterviewRound {
-    const val OA = "OA"
-    const val TECHNICAL = "Technical"
-    const val HR = "HR"
-    const val MANAGERIAL = "Managerial"
-    val all = listOf(OA, TECHNICAL, HR, MANAGERIAL)
+// ---- Interview process: one Application per company, with ordered Rounds ----
+
+object ApplicationStatus {
+    const val IN_PROGRESS = 0
+    const val OFFER = 1
+    const val REJECTED = 2
+    const val WITHDRAWN = 3
+    val all = listOf(IN_PROGRESS, OFFER, REJECTED, WITHDRAWN)
 }
 
-object InterviewStatus {
-    const val UPCOMING = 0
-    const val DONE = 1
-    const val SELECTED = 2
-    const val REJECTED = 3
+object RoundStatus {
+    const val NOT_SCHEDULED = 0
+    const val SCHEDULED = 1
+    const val CLEARED = 2
+    const val NOT_CLEARED = 3
+    const val SKIPPED = 4
+    val all = listOf(NOT_SCHEDULED, SCHEDULED, CLEARED, NOT_CLEARED, SKIPPED)
+
+    /** Rounds that are finished as far as "current round" is concerned. */
+    fun isPassed(status: Int) = status == CLEARED || status == SKIPPED
 }
 
-@Entity(tableName = "interviews", indices = [Index("dateTime")])
+object RoundNames {
+    /** Rounds every new application starts with. */
+    val DEFAULTS = listOf("OA", "Technical 1", "Technical 2", "HR")
+
+    /** Quick-pick names in the round editor; "Custom" in the UI opens free text. */
+    val QUICK_PICKS = listOf("OA", "Technical", "System Design", "Managerial", "HR", "Group Discussion", "Final")
+}
+
+@Entity(tableName = "applications")
 @Serializable
-data class Interview(
+data class Application(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val company: String,
     val role: String = "",
-    val dateTime: Long,
-    val round: String = InterviewRound.TECHNICAL,
-    val status: Int = InterviewStatus.UPCOMING,
+    val status: Int = ApplicationStatus.IN_PROGRESS,
     val jdLink: String = "",
     val notes: String = "",
+    val createdAt: Long = 0,
 )
 
 @Entity(
-    tableName = "interview_focus",
-    primaryKeys = ["interviewId", "subjectId"],
+    tableName = "rounds",
     foreignKeys = [
         ForeignKey(
-            entity = Interview::class,
+            entity = Application::class,
             parentColumns = ["id"],
-            childColumns = ["interviewId"],
+            childColumns = ["applicationId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("applicationId"), Index("dateTime")],
+)
+@Serializable
+data class Round(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val applicationId: Long,
+    /** 0-based order inside the application; kept dense (0..n-1). */
+    val position: Int,
+    val name: String,
+    val dateTime: Long? = null,
+    val status: Int = RoundStatus.NOT_SCHEDULED,
+    val notes: String = "",
+) {
+    /** Display-only state: scheduled, but its time has passed and no result is recorded yet. */
+    fun isResultPending(now: Long = System.currentTimeMillis()): Boolean =
+        status == RoundStatus.SCHEDULED && dateTime != null && dateTime < now
+}
+
+@Entity(
+    tableName = "application_focus",
+    primaryKeys = ["applicationId", "subjectId"],
+    foreignKeys = [
+        ForeignKey(
+            entity = Application::class,
+            parentColumns = ["id"],
+            childColumns = ["applicationId"],
             onDelete = ForeignKey.CASCADE,
         ),
         ForeignKey(
@@ -125,9 +167,24 @@ data class Interview(
     indices = [Index("subjectId")],
 )
 @Serializable
-data class InterviewFocus(
-    val interviewId: Long,
+data class ApplicationFocus(
+    val applicationId: Long,
     val subjectId: Long,
+)
+
+/** An application with all its rounds, ordered by position. */
+data class ApplicationWithRounds(
+    val application: Application,
+    val rounds: List<Round>,
+)
+
+/** A round plus its application's company, for Home, notifications and debug. */
+data class RoundWithCompany(
+    val roundId: Long,
+    val applicationId: Long,
+    val name: String,
+    val dateTime: Long?,
+    val company: String,
 )
 
 /** Library/Home row: a subject plus how many topics it has, how many are done, and how many are due. */

@@ -32,6 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.prashant.prepvault.data.RoundFlow
+import com.prashant.prepvault.data.RoundStatus
 import com.prashant.prepvault.ui.components.SectionLabel
 import com.prashant.prepvault.ui.components.appViewModel
 import com.prashant.prepvault.ui.components.formatCountdown
@@ -80,13 +82,21 @@ fun ReviseScreen(onStart: (source: String, id: Long, deep: Boolean) -> Unit, onD
                 }
             }
         }
-        if (state.interviews.isNotEmpty()) {
-            item { SectionLabel("For an interview", Modifier.padding(top = 12.dp)) }
-            items(state.interviews, key = { "i-${it.id}" }) { interview ->
+        if (state.applications.isNotEmpty()) {
+            item { SectionLabel("For an application", Modifier.padding(top = 12.dp)) }
+            items(state.applications, key = { "a-${it.application.id}" }) { item ->
+                val current = RoundFlow.currentRound(item.rounds)
+                val subtitle = when {
+                    current == null -> "No open rounds"
+                    current.isResultPending() -> "${current.name} · result pending"
+                    current.dateTime != null && current.status == RoundStatus.SCHEDULED ->
+                        "${current.name} · ${formatCountdown(current.dateTime)}"
+                    else -> "${current.name} · not scheduled"
+                }
                 SourceRow(
-                    title = interview.company,
-                    subtitle = listOf(interview.round, formatCountdown(interview.dateTime)).joinToString(" · "),
-                    onClick = { onStart(ReviseSource.INTERVIEW, interview.id, deep) },
+                    title = item.application.company,
+                    subtitle = subtitle,
+                    onClick = { onStart(ReviseSource.APPLICATION, item.application.id, deep) },
                 )
             }
         }

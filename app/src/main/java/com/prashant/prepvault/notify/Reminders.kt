@@ -9,9 +9,10 @@ import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import androidx.work.await
 import androidx.work.workDataOf
-import com.prashant.prepvault.data.Interview
-import com.prashant.prepvault.data.InterviewStatus
+import com.prashant.prepvault.data.RoundFlow
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -50,47 +51,75 @@ class Reminders(private val context: Context, private val prefs: NotifyPrefs) {
         work.enqueueUniquePeriodicWork(WORK_DSA, policy, request)
     }
 
-    // ---- Interview alerts: one-time work per interview per alert kind ----
+    // ---- Round alerts: one-time work per round per alert kind ----
 
     /**
-     * Replaces all alerts for this interview. Unique names mean an edit overwrites the old
-     * schedule; alerts whose time has already passed (or non-upcoming interviews) are cancelled.
+     * Idempotent: for every round of this application, schedule its three alerts if
+     * RoundFlow.wantsAlerts (in-progress application, SCHEDULED round with a date), otherwise
+     * cancel them. Unique names per round id mean a reschedule replaces the old alerts.
+     * Alerts whose time has already passed are skipped.
      */
-    fun scheduleInterview(interview: Interview) {
+    fun syncApplication(state: RoundFlow.State) {
         val now = System.currentTimeMillis()
-        InterviewAlertWorker.KINDS.forEach { kind ->
-            val name = interviewWorkName(interview.id, kind)
-            val at = alertTime(interview.dateTime, kind)
-            if (interview.status != InterviewStatus.UPCOMING || at <= now) {
-                work.cancelUniqueWork(name)
-            } else {
-                val request = OneTimeWorkRequestBuilder<InterviewAlertWorker>()
-                    .setInitialDelay(at - now, TimeUnit.MILLISECONDS)
-                    .setInputData(interviewData(interview.id, kind))
-                    .addTag(TAG_INTERVIEW)
-                    .build()
-                work.enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, request)
+        state.rounds.forEach { round ->
+            val dateTime = round.dateTime
+            InterviewAlertWorker.KINDS.forEach { kind ->
+                val name = roundWorkName(round.id, kind)
+                val at = dateTime?.let { alertTime(it, kind) }
+                if (!RoundFlow.wantsAlerts(state.application, round) || at == null || at <= now) {
+                    work.cancelUniqueWork(name)
+                } else {
+                    val request = OneTimeWorkRequestBuilder<InterviewAlertWorker>()
+                        .setInitialDelay(at - now, TimeUnit.MILLISECONDS)
+                        .setInputData(roundData(round.id, kind))
+                        .addTag(TAG_ROUND)
+                        .addTag(appTag(state.application.id))
+                        .build()
+                    work.enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, request)
+                }
             }
         }
     }
 
-    fun cancelInterview(interviewId: Long) {
-        InterviewAlertWorker.KINDS.forEach { work.cancelUniqueWork(interviewWorkName(interviewId, it)) }
+    /** Cancels a single round's alerts (the round is being deleted). */
+    fun cancelRound(roundId: Long) {
+        InterviewAlertWorker.KINDS.forEach { work.cancelUniqueWork(roundWorkName(roundId, it)) }
     }
 
-    /** After a backup import: drop every interview alert and schedule the imported ones. */
-    fun rescheduleAllInterviews(interviews: List<Interview>) {
-        work.cancelAllWorkByTag(TAG_INTERVIEW)
-        interviews.forEach(::scheduleInterview)
+    /** Cancels every alert of an application (the application is being deleted). */
+    fun cancelApplication(applicationId: Long) {
+        work.cancelAllWorkByTag(appTag(applicationId))
+    }
+
+    /**
+     * After a backup import or the v2 upgrade: drop every round alert and schedule from the data.
+     * The cancel is awaited so it can never land after the new enqueues.
+     */
+    suspend fun resyncAll(states: List<RoundFlow.State>) {
+        work.cancelAllWorkByTag(TAG_ROUND).await()
+        states.forEach(::syncApplication)
+    }
+
+    /**
+     * One-time switch from v1 interview alerts to v2 round alerts after the DB migration.
+     * Guarded by NotifyPrefs.alertsVersion so it runs once.
+     */
+    fun migrateAlertsIfNeeded(loadStates: suspend () -> List<RoundFlow.State>, scope: kotlinx.coroutines.CoroutineScope) {
+        if (prefs.alertsVersion >= ALERTS_VERSION) return
+        scope.launch {
+            work.cancelAllWorkByTag(LEGACY_TAG_INTERVIEW).await()
+            resyncAll(loadStates())
+            prefs.alertsVersion = ALERTS_VERSION
+        }
     }
 
     // ---- Hidden debug: fire each notification once, 1 minute from now ----
 
     fun debugDaily() = debugEnqueue(DailyOneLinerWorker::class.java, workDataOf(KEY_DEBUG to true))
     fun debugDsa() = debugEnqueue(DsaReminderWorker::class.java, workDataOf(KEY_DEBUG to true))
-    fun debugInterview(interviewId: Long) = debugEnqueue(
+    fun debugRound(roundId: Long) = debugEnqueue(
         InterviewAlertWorker::class.java,
-        interviewData(interviewId, InterviewAlertWorker.KIND_DEBUG),
+        roundData(roundId, InterviewAlertWorker.KIND_DEBUG),
     )
 
     private fun debugEnqueue(worker: Class<out ListenableWorker>, data: Data) {
@@ -104,15 +133,19 @@ class Reminders(private val context: Context, private val prefs: NotifyPrefs) {
     companion object {
         const val WORK_DAILY = "daily_one_liner"
         const val WORK_DSA = "dsa_reminder"
-        const val TAG_INTERVIEW = "interview_alert"
+        const val TAG_ROUND = "round_alert"
+        /** v1 tag, only used to cancel leftovers after the upgrade. */
+        const val LEGACY_TAG_INTERVIEW = "interview_alert"
+        const val ALERTS_VERSION = 2
         const val KEY_DEBUG = "debug"
-        const val KEY_INTERVIEW_ID = "interview_id"
+        const val KEY_ROUND_ID = "round_id"
         const val KEY_KIND = "kind"
 
-        fun interviewWorkName(interviewId: Long, kind: Int) = "interview_${interviewId}_$kind"
+        fun roundWorkName(roundId: Long, kind: Int) = "round_${roundId}_$kind"
+        fun appTag(applicationId: Long) = "app_$applicationId"
 
-        private fun interviewData(interviewId: Long, kind: Int) =
-            workDataOf(KEY_INTERVIEW_ID to interviewId, KEY_KIND to kind)
+        private fun roundData(roundId: Long, kind: Int) =
+            workDataOf(KEY_ROUND_ID to roundId, KEY_KIND to kind)
 
         /** Millis until the next occurrence of hour:minute (today if still ahead, else tomorrow). */
         fun delayUntil(hour: Int, minute: Int, now: ZonedDateTime = ZonedDateTime.now()): Long {

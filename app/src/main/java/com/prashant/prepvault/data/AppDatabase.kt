@@ -7,15 +7,19 @@ import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [Subject::class, Topic::class, Problem::class, Interview::class, InterviewFocus::class],
-    version = 1,
+    entities = [
+        Subject::class, Topic::class, Problem::class,
+        Application::class, Round::class, ApplicationFocus::class,
+    ],
+    // v2: interviews -> applications with rounds (MIGRATION_1_2 in Migrations.kt).
+    version = 2,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun subjectDao(): SubjectDao
     abstract fun topicDao(): TopicDao
     abstract fun problemDao(): ProblemDao
-    abstract fun interviewDao(): InterviewDao
+    abstract fun applicationDao(): ApplicationDao
 
     companion object {
         private const val DB_NAME = "prepvault.db"
@@ -37,6 +41,7 @@ abstract class AppDatabase : RoomDatabase() {
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, DB_NAME)
                 .addCallback(SeedCallback)
+                .addMigrations(MIGRATION_1_2)
                 .build()
     }
 

@@ -4,40 +4,40 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.prashant.prepvault.PrepVaultApp
-import com.prashant.prepvault.data.InterviewStatus
+import com.prashant.prepvault.data.RoundFlow
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-/** One alert for one interview. Tap opens Revise for that interview. */
+/** One alert for one scheduled round. Tap opens Revise for the round's application. */
 class InterviewAlertWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val repository = (applicationContext as PrepVaultApp).container.repository
-        val id = inputData.getLong(Reminders.KEY_INTERVIEW_ID, 0)
+        val roundId = inputData.getLong(Reminders.KEY_ROUND_ID, 0)
         val kind = inputData.getInt(Reminders.KEY_KIND, KIND_2_HOURS)
-        val interview = repository.getInterview(id) ?: return Result.success()
-        if (kind != KIND_DEBUG && interview.status != InterviewStatus.UPCOMING) return Result.success()
+        val round = repository.getRound(roundId) ?: return Result.success()
+        val app = repository.getApplication(round.applicationId) ?: return Result.success()
+        // Re-check: the round may have been cleared, failed, skipped or rescheduled since.
+        if (kind != KIND_DEBUG && !RoundFlow.wantsAlerts(app, round)) return Result.success()
 
-        val zdt = Instant.ofEpochMilli(interview.dateTime).atZone(ZoneId.systemDefault())
-        val time = zdt.format(DateTimeFormatter.ofPattern("h:mm a"))
-        val day = zdt.format(DateTimeFormatter.ofPattern("EEE d MMM"))
-        val round = interview.round
+        val at = round.dateTime
+        val zdt = at?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()) }
+        val time = zdt?.format(DateTimeFormatter.ofPattern("h:mm a")) ?: "time not set"
+        val day = zdt?.format(DateTimeFormatter.ofPattern("EEE d MMM")) ?: "date not set"
+        val label = "${app.company} · ${round.name}"
         val (title, text) = when (kind) {
-            KIND_3_DAYS -> "${interview.company} in 3 days" to
-                "$round on $day at $time. Start a Deep revise of your focus subjects."
-            KIND_1_DAY -> "${interview.company} tomorrow" to
-                "$round at $time. Do a Rapid pass tonight and sleep early."
-            KIND_2_HOURS -> "${interview.company} in 2 hours" to
-                "$round at $time. One quick Rapid pass, then relax. You've got this."
-            else -> "${interview.company} (debug alert)" to "$round on $day at $time. Tap to revise for it."
+            KIND_3_DAYS -> "$label in 3 days" to "$day at $time. Start a Deep revise of your focus subjects."
+            KIND_1_DAY -> "$label tomorrow" to "At $time. Do a Rapid pass tonight and sleep early."
+            KIND_2_HOURS -> "$label in 2 hours" to "At $time. One quick Rapid pass, then relax. You've got this."
+            else -> "$label (debug alert)" to "$day at $time. Tap to revise for it."
         }
         NotificationHelper.post(
             applicationContext,
-            NotificationHelper.interviewNotificationId(interview.id, kind),
+            NotificationHelper.roundNotificationId(round.id, kind),
             NotificationHelper.CHANNEL_INTERVIEW,
             title = title,
             text = text,
-            link = DeepLink(DeepLink.REVISE_INTERVIEW, interview.id),
+            link = DeepLink(DeepLink.REVISE_APPLICATION, app.id),
         )
         return Result.success()
     }

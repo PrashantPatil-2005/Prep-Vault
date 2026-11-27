@@ -18,6 +18,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.prashant.prepvault.data.ApplicationStatus
+import com.prashant.prepvault.data.Round
+import com.prashant.prepvault.data.RoundStatus
 import com.prashant.prepvault.data.TopicStatus
 import java.time.Instant
 import java.time.ZoneId
@@ -100,9 +103,34 @@ fun formatCountdown(target: Long, now: Long = System.currentTimeMillis()): Strin
     return if (diff >= 0) "in $text" else "started $text ago"
 }
 
-fun interviewStatusLabel(status: Int): String = when (status) {
-    com.prashant.prepvault.data.InterviewStatus.DONE -> "Done"
-    com.prashant.prepvault.data.InterviewStatus.SELECTED -> "Selected"
-    com.prashant.prepvault.data.InterviewStatus.REJECTED -> "Rejected"
-    else -> "Upcoming"
+fun applicationStatusLabel(status: Int): String = when (status) {
+    ApplicationStatus.OFFER -> "Offer"
+    ApplicationStatus.REJECTED -> "Rejected"
+    ApplicationStatus.WITHDRAWN -> "Withdrawn"
+    else -> "In progress"
 }
+
+fun roundStatusLabel(status: Int): String = when (status) {
+    RoundStatus.SCHEDULED -> "Scheduled"
+    RoundStatus.CLEARED -> "Cleared"
+    RoundStatus.NOT_CLEARED -> "Not cleared"
+    RoundStatus.SKIPPED -> "Skipped"
+    else -> "Not scheduled"
+}
+
+private val shortDateTimeFormat = DateTimeFormatter.ofPattern("MMM d, h:mm a")
+
+fun formatShortDateTime(millis: Long): String =
+    Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(shortDateTimeFormat)
+
+/**
+ * What a round shows next to its name: "Cleared", "Dec 2, 10:00 AM", "Result pending"
+ * (scheduled but in the past; display-only), or null when there is nothing to add.
+ */
+fun roundStateText(round: Round, now: Long = System.currentTimeMillis()): String? = when {
+    round.isResultPending(now) -> "Result pending"
+    round.status == RoundStatus.SCHEDULED && round.dateTime != null -> formatShortDateTime(round.dateTime)
+    round.status == RoundStatus.NOT_SCHEDULED -> null
+    else -> roundStatusLabel(round.status)
+}
+

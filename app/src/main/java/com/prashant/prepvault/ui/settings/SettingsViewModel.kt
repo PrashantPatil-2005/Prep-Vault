@@ -48,7 +48,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 
     fun import(uri: Uri) = run("Import") {
         val backup = container.backup.import(uri)
-        container.reminders.rescheduleAllInterviews(backup.interviews)
+        container.reminders.resyncAll(container.repository.allStates())
         "Imported ${backup.counts()}"
     }
 
