@@ -96,13 +96,25 @@ class Repository(db: AppDatabase) {
     suspend fun deleteInterview(interview: Interview) = interviews.delete(interview)
 
     /** Revise-for-interview: ALL topics in focus subjects, plus all problems if DSA is a focus. */
-    suspend fun revisionQueueForInterview(interviewId: Long): Pair<List<Topic>, List<Problem>> {
-        val focus = interviews.focusSubjectIds(interviewId)
-        if (focus.isEmpty()) return emptyList<Topic>() to emptyList()
+    suspend fun revisionQueueForInterview(interviewId: Long): Pair<List<Topic>, List<Problem>> =
+        revisionQueueForSubjects(interviews.focusSubjectIds(interviewId))
+
+    /** One subject: all its topics in revision order, plus all problems when it is DSA. */
+    suspend fun revisionQueueForSubject(subjectId: Long): Pair<List<Topic>, List<Problem>> =
+        revisionQueueForSubjects(listOf(subjectId))
+
+    /** Everything due today: due topics then due problems, each in revision order. */
+    suspend fun revisionQueueDue(): Pair<List<Topic>, List<Problem>> {
         val cutoff = Spaced.dueCutoff()
-        val topicList = topics.forSubjectsRevisionOrder(focus, cutoff)
+        return topics.due(cutoff) to problems.due(cutoff)
+    }
+
+    private suspend fun revisionQueueForSubjects(subjectIds: List<Long>): Pair<List<Topic>, List<Problem>> {
+        if (subjectIds.isEmpty()) return emptyList<Topic>() to emptyList()
+        val cutoff = Spaced.dueCutoff()
+        val topicList = topics.forSubjectsRevisionOrder(subjectIds, cutoff)
         val dsaId = subjects.getByName("DSA")?.id
-        val problemList = if (dsaId != null && dsaId in focus) problems.allRevisionOrder(cutoff) else emptyList()
+        val problemList = if (dsaId != null && dsaId in subjectIds) problems.allRevisionOrder(cutoff) else emptyList()
         return topicList to problemList
     }
 

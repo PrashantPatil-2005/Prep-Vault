@@ -35,6 +35,8 @@ import com.prashant.prepvault.ui.library.SubjectScreen
 import com.prashant.prepvault.ui.library.TopicDetailScreen
 import com.prashant.prepvault.ui.library.TopicEditScreen
 import com.prashant.prepvault.ui.revise.ReviseScreen
+import com.prashant.prepvault.ui.revise.ReviseSessionScreen
+import com.prashant.prepvault.ui.revise.ReviseSource
 import kotlinx.serialization.Serializable
 import kotlin.reflect.KClass
 
@@ -52,6 +54,8 @@ import kotlin.reflect.KClass
 /** interviewId = 0 means "new interview". */
 @Serializable data class InterviewEditRoute(val interviewId: Long = 0)
 @Serializable data class InterviewRoute(val interviewId: Long)
+/** Full-screen card pager. source = ReviseSource.*; id is the subject or interview id (0 for due). */
+@Serializable data class ReviseSessionRoute(val source: String, val id: Long = 0, val deep: Boolean = false)
 
 private enum class Tab(
     val label: String,
@@ -80,10 +84,11 @@ fun PrepVaultNavHost() {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentTab = backStackEntry?.destination?.tab()
+    val fullScreen = backStackEntry?.destination?.hasRoute(ReviseSessionRoute::class) == true
 
     Scaffold(
         bottomBar = {
-            NavigationBar {
+            if (!fullScreen) NavigationBar {
                 Tab.entries.forEach { tab ->
                     NavigationBarItem(
                         selected = tab == currentTab,
@@ -154,10 +159,23 @@ fun PrepVaultNavHost() {
                     interviewId = entry.toRoute<InterviewRoute>().interviewId,
                     onBack = { navController.popBackStack() },
                     onEdit = { navController.navigate(InterviewEditRoute(it)) },
-                    onRevise = { navController.navigate(ReviseRoute) },
+                    onRevise = { navController.navigate(ReviseSessionRoute(ReviseSource.INTERVIEW, it)) },
                 )
             }
-            composable<ReviseRoute> { ReviseScreen() }
+            composable<ReviseSessionRoute> { entry ->
+                val route = entry.toRoute<ReviseSessionRoute>()
+                ReviseSessionScreen(
+                    source = route.source,
+                    id = route.id,
+                    deep = route.deep,
+                    onClose = { navController.popBackStack() },
+                )
+            }
+            composable<ReviseRoute> {
+                ReviseScreen(onStart = { source, id, deep ->
+                    navController.navigate(ReviseSessionRoute(source, id, deep))
+                })
+            }
         }
     }
 }

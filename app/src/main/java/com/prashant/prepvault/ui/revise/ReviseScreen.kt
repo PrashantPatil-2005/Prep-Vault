@@ -1,9 +1,124 @@
 package com.prashant.prepvault.ui.revise
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import com.prashant.prepvault.ui.components.PlaceholderScreen
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.prashant.prepvault.ui.components.SectionLabel
+import com.prashant.prepvault.ui.components.appViewModel
+import com.prashant.prepvault.ui.components.formatCountdown
+
+/** Revise tab: pick a source (everything due, an interview, a subject) and Rapid or Deep. */
+@Composable
+fun ReviseScreen(onStart: (source: String, id: Long, deep: Boolean) -> Unit) {
+    val viewModel = appViewModel { ReviseViewModel(it.container.repository) }
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var deep by rememberSaveable { mutableStateOf(false) }
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Text("Revise", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 8.dp))
+        }
+        item {
+            ModeToggle(deep = deep, onChange = { deep = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
+        }
+        item {
+            val total = state.dueTopics + state.dueProblems
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                modifier = Modifier.fillMaxWidth().clickable { onStart(ReviseSource.DUE, 0, deep) },
+            ) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Everything due", style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            if (total == 0) "Nothing due today" else "${state.dueTopics} topics · ${state.dueProblems} problems",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                }
+            }
+        }
+        if (state.interviews.isNotEmpty()) {
+            item { SectionLabel("For an interview", Modifier.padding(top = 12.dp)) }
+            items(state.interviews, key = { "i-${it.id}" }) { interview ->
+                SourceRow(
+                    title = interview.company,
+                    subtitle = listOf(interview.round, formatCountdown(interview.dateTime)).joinToString(" · "),
+                    onClick = { onStart(ReviseSource.INTERVIEW, interview.id, deep) },
+                )
+            }
+        }
+        item { SectionLabel("By subject", Modifier.padding(top = 12.dp)) }
+        items(state.subjects, key = { "s-${it.id}" }) { subject ->
+            val due = if (subject.dueCount > 0) " · ${subject.dueCount} due" else ""
+            SourceRow(
+                title = subject.name,
+                subtitle = "${subject.topicCount} topics$due",
+                onClick = { onStart(ReviseSource.SUBJECT, subject.id, deep) },
+            )
+        }
+    }
+}
 
 @Composable
-fun ReviseScreen() {
-    PlaceholderScreen(title = "Revise", subtitle = "Rapid and Deep revision will show here.")
+fun ModeToggle(deep: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    SingleChoiceSegmentedButtonRow(modifier) {
+        SegmentedButton(
+            selected = !deep,
+            onClick = { onChange(false) },
+            shape = SegmentedButtonDefaults.itemShape(0, 2),
+            label = { Text("Rapid") },
+        )
+        SegmentedButton(
+            selected = deep,
+            onClick = { onChange(true) },
+            shape = SegmentedButtonDefaults.itemShape(1, 2),
+            label = { Text("Deep") },
+        )
+    }
+}
+
+@Composable
+private fun SourceRow(title: String, subtitle: String, onClick: () -> Unit) {
+    ElevatedCard(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+        }
+    }
 }

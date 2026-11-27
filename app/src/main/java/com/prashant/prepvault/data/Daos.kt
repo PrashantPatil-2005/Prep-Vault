@@ -81,6 +81,15 @@ interface TopicDao {
     @Query(
         """
         SELECT * FROM topics
+        WHERE nextReview IS NOT NULL AND nextReview < :cutoff
+        ORDER BY confidence ASC, lastReviewed ASC
+        """
+    )
+    suspend fun due(cutoff: Long): List<Topic>
+
+    @Query(
+        """
+        SELECT * FROM topics
         WHERE subjectId IN (:subjectIds)
         ORDER BY (nextReview IS NOT NULL AND nextReview < :cutoff) DESC,
                  confidence ASC, lastReviewed ASC
@@ -129,6 +138,15 @@ interface ProblemDao {
         """
     )
     fun observeDue(cutoff: Long): Flow<List<Problem>>
+
+    @Query(
+        """
+        SELECT * FROM problems
+        WHERE nextReview IS NOT NULL AND nextReview < :cutoff
+        ORDER BY lastReviewed ASC
+        """
+    )
+    suspend fun due(cutoff: Long): List<Problem>
 
     @Query("SELECT COUNT(*) FROM problems WHERE nextReview IS NOT NULL AND nextReview < :cutoff")
     suspend fun dueCount(cutoff: Long): Int
