@@ -187,6 +187,37 @@ interface ProblemDao {
 }
 
 @Dao
+interface ReminderDao {
+    /** Built-ins first, then by time of day. */
+    @Query("SELECT * FROM reminders ORDER BY isBuiltIn DESC, timeMinutes ASC, id ASC")
+    fun observeAll(): Flow<List<Reminder>>
+
+    @Query("SELECT * FROM reminders")
+    suspend fun all(): List<Reminder>
+
+    @Query("SELECT * FROM reminders WHERE id = :id")
+    suspend fun get(id: Long): Reminder?
+
+    @Query("SELECT * FROM reminders WHERE kind = :kind LIMIT 1")
+    suspend fun byKind(kind: Int): Reminder?
+
+    @Insert
+    suspend fun insert(reminder: Reminder): Long
+
+    @Update
+    suspend fun update(reminder: Reminder)
+
+    @Delete
+    suspend fun delete(reminder: Reminder)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(reminders: List<Reminder>)
+
+    @Query("DELETE FROM reminders")
+    suspend fun deleteAll()
+}
+
+@Dao
 interface ApplicationDao {
     // ---- Applications ----
     @Query("SELECT * FROM applications ORDER BY createdAt DESC, id DESC")

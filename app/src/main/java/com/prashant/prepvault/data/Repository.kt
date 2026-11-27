@@ -9,6 +9,7 @@ class Repository(db: AppDatabase) {
     private val topics = db.topicDao()
     private val problems = db.problemDao()
     private val apps = db.applicationDao()
+    private val reminders = db.reminderDao()
 
     // ---- Subjects ----
     fun observeSubjects(): Flow<List<Subject>> = subjects.observeAll()
@@ -197,6 +198,36 @@ class Repository(db: AppDatabase) {
         val problemList = if (dsaId != null && dsaId in subjectIds) problems.allRevisionOrder(cutoff) else emptyList()
         return topicList to problemList
     }
+
+    // ---- Reminders ----
+    // Scheduling is not done here (no Context); callers run Reminders.syncReminder after changes.
+
+    fun observeReminders(): Flow<List<Reminder>> = reminders.observeAll()
+    suspend fun getReminder(id: Long): Reminder? = reminders.get(id)
+    suspend fun allReminders(): List<Reminder> = reminders.all()
+    suspend fun reminderByKind(kind: Int): Reminder? = reminders.byKind(kind)
+
+    /** Insert (id == 0) or update. Returns the saved reminder with its id. */
+    suspend fun saveReminder(reminder: Reminder): Reminder =
+        if (reminder.id == 0L) reminder.copy(id = reminders.insert(reminder))
+        else reminder.also { reminders.update(it) }
+
+    /** Built-in reminders can't be deleted. Returns false if refused. */
+    suspend fun deleteReminder(reminder: Reminder): Boolean {
+        if (reminder.isBuiltIn) return false
+        reminders.delete(reminder)
+        return true
+    }
+
+    /** Re-creates any missing built-in reminder (after importing an old or edited backup). */
+    suspend fun ensureBuiltInReminders() {
+        val today = ReminderSchedule.startOfDay(System.currentTimeMillis())
+        if (reminders.byKind(ReminderKind.DAILY_ONE_LINER) == null) reminders.insert(BuiltInReminders.dailyOneLiner(today))
+        if (reminders.byKind(ReminderKind.DSA_DUE) == null) reminders.insert(BuiltInReminders.dsaDue(today))
+    }
+
+    /** Everything a custom reminder can link to, for the link picker. */
+    suspend fun allApplications(): List<Application> = apps.all().sortedBy { it.company.lowercase() }
 
     companion object {
         val TEMPLATE_NOTES = listOf(

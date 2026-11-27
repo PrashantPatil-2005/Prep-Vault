@@ -95,4 +95,7 @@ dependencies {
 
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.kotlinx.serialization.json)
+
+    // JVM unit tests only (ReminderSchedule); not packaged into the app.
+    testImplementation(libs.junit)
 }

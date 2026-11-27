@@ -54,6 +54,56 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
+/**
+ * v2 -> v3: reminders table plus the two built-in reminders (daily one-liner 8:30, DSA due 21:00).
+ * The user's old notification times are copied from NotifyPrefs into them once at app start
+ * (Reminders.migrateRemindersIfNeeded), because SharedPreferences aren't reachable from here.
+ */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // Must match the generated schemas/3.json exactly.
+        db.execSQL(BuiltInReminders.CREATE_TABLE)
+        BuiltInReminders.insertSql(db)
+    }
+}
+
+object BuiltInReminders {
+    const val CREATE_TABLE =
+        "CREATE TABLE IF NOT EXISTS `reminders` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+            "`title` TEXT NOT NULL, `kind` INTEGER NOT NULL, `repeatType` INTEGER NOT NULL, " +
+            "`timeMinutes` INTEGER NOT NULL, `weekdaysMask` INTEGER NOT NULL, `intervalDays` INTEGER NOT NULL, " +
+            "`startDate` INTEGER NOT NULL, `linkType` INTEGER NOT NULL, `linkId` INTEGER NOT NULL, " +
+            "`enabled` INTEGER NOT NULL, `isBuiltIn` INTEGER NOT NULL)"
+
+    const val DAILY_TITLE = "Daily one-liner"
+    const val DSA_TITLE = "DSA revision"
+    const val DAILY_DEFAULT_MINUTES = 8 * 60 + 30
+    const val DSA_DEFAULT_MINUTES = 21 * 60
+
+    fun dailyOneLiner(startDate: Long) = Reminder(
+        title = DAILY_TITLE, kind = ReminderKind.DAILY_ONE_LINER, repeatType = RepeatType.DAILY,
+        timeMinutes = DAILY_DEFAULT_MINUTES, startDate = startDate, isBuiltIn = true,
+    )
+
+    fun dsaDue(startDate: Long) = Reminder(
+        title = DSA_TITLE, kind = ReminderKind.DSA_DUE, repeatType = RepeatType.DAILY,
+        timeMinutes = DSA_DEFAULT_MINUTES, startDate = startDate, isBuiltIn = true,
+    )
+
+    /** Inserts both built-ins with raw SQL (used by the migration and the fresh-install seed). */
+    fun insertSql(db: SupportSQLiteDatabase) {
+        val today = ReminderSchedule.startOfDay(System.currentTimeMillis())
+        listOf(dailyOneLiner(today), dsaDue(today)).forEach { r ->
+            db.execSQL(
+                "INSERT INTO `reminders` (`title`, `kind`, `repeatType`, `timeMinutes`, `weekdaysMask`, " +
+                    "`intervalDays`, `startDate`, `linkType`, `linkId`, `enabled`, `isBuiltIn`) " +
+                    "VALUES (?, ?, ?, ?, 0, 1, ?, 0, 0, 1, 1)",
+                arrayOf<Any>(r.title, r.kind, r.repeatType, r.timeMinutes, r.startDate),
+            )
+        }
+    }
+}
+
 /** The v1 interview row, kept only to read v1 JSON backups. */
 @Serializable
 data class LegacyInterview(

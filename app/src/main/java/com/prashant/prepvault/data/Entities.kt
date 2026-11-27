@@ -187,6 +187,54 @@ data class RoundWithCompany(
     val company: String,
 )
 
+// ---- Reminders (Room v3): built-in daily one-liner / DSA due, plus custom text reminders ----
+
+object ReminderKind {
+    const val CUSTOM_TEXT = 0
+    /** Random one-liner from due or low-confidence topics. */
+    const val DAILY_ONE_LINER = 1
+    /** DSA problems due; only posts when at least one is due. */
+    const val DSA_DUE = 2
+}
+
+object RepeatType {
+    const val ONCE = 0
+    const val DAILY = 1
+    /** weekdaysMask bit 0 = Monday ... bit 6 = Sunday. Weekly = one bit. */
+    const val WEEKDAYS = 2
+    /** Every intervalDays days, counted from startDate. */
+    const val EVERY_N_DAYS = 3
+    val all = listOf(ONCE, DAILY, WEEKDAYS, EVERY_N_DAYS)
+}
+
+object LinkType {
+    const val NONE = 0
+    const val SUBJECT = 1
+    const val TOPIC = 2
+    const val APPLICATION = 3
+    val all = listOf(NONE, SUBJECT, TOPIC, APPLICATION)
+}
+
+@Entity(tableName = "reminders")
+@Serializable
+data class Reminder(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val kind: Int = ReminderKind.CUSTOM_TEXT,
+    val repeatType: Int = RepeatType.DAILY,
+    /** Minutes after local midnight, 0..1439. */
+    val timeMinutes: Int = 9 * 60,
+    val weekdaysMask: Int = 0,
+    val intervalDays: Int = 1,
+    /** Start of a local day, epoch millis. ONCE fires on this day; EVERY_N_DAYS counts from it. */
+    val startDate: Long,
+    val linkType: Int = LinkType.NONE,
+    val linkId: Long = 0,
+    val enabled: Boolean = true,
+    /** The two seeded reminders: editable (time, repeat, enabled) but not deletable. */
+    val isBuiltIn: Boolean = false,
+)
+
 /** Library/Home row: a subject plus how many topics it has, how many are done, and how many are due. */
 data class SubjectWithCounts(
     val id: Long,

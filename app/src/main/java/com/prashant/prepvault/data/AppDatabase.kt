@@ -10,9 +10,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         Subject::class, Topic::class, Problem::class,
         Application::class, Round::class, ApplicationFocus::class,
+        Reminder::class,
     ],
-    // v2: interviews -> applications with rounds (MIGRATION_1_2 in Migrations.kt).
-    version = 2,
+    // v2: interviews -> applications with rounds (MIGRATION_1_2).
+    // v3: reminders table with the two built-in reminders (MIGRATION_2_3). Both in Migrations.kt.
+    version = 3,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -20,6 +22,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun topicDao(): TopicDao
     abstract fun problemDao(): ProblemDao
     abstract fun applicationDao(): ApplicationDao
+    abstract fun reminderDao(): ReminderDao
 
     companion object {
         private const val DB_NAME = "prepvault.db"
@@ -41,11 +44,11 @@ abstract class AppDatabase : RoomDatabase() {
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, DB_NAME)
                 .addCallback(SeedCallback)
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 
-    /** Runs once, when the database file is first created. */
+    /** Runs once, when the database file is first created (fresh installs only). */
     private object SeedCallback : Callback() {
         override fun onCreate(db: SupportSQLiteDatabase) {
             SEED_SUBJECTS.forEach { (name, templated) ->
@@ -54,6 +57,7 @@ abstract class AppDatabase : RoomDatabase() {
                     arrayOf<Any>(name, if (templated) 1 else 0),
                 )
             }
+            BuiltInReminders.insertSql(db)
         }
     }
 }
