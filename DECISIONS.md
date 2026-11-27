@@ -17,3 +17,11 @@ Choices not covered by CLAUDE.md. Simplest option picked each time.
 - Only company is required in the interview form. New interviews default to tomorrow 10:00, Technical.
 - Status can be changed from the detail screen with chips, without opening the edit form.
 - Countdown text: "in 2d 5h" / "in 3h 20m" / "in 12m", "started X ago" once passed; refreshes every 30 s.
+
+## Step 5 - DSA
+- Only title is required for a problem. "Solved" is a checkbox, ticked by default (you usually log
+  problems after solving them). Solved count per pattern = solved / total in that pattern.
+- Pattern field is free text with a dropdown button listing a fixed preset list plus any custom
+  patterns already used. Problems with a blank pattern are grouped under "No pattern".
+- Tapping a problem opens the same sheet in edit mode (with Delete). The link icon opens the URL.
+- By-pattern groups are ordered by problem count, largest first.
