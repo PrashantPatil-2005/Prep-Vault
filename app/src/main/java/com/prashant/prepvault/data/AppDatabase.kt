@@ -1,0 +1,54 @@
+package com.prashant.prepvault.data
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+@Database(
+    entities = [Subject::class, Topic::class, Problem::class, Interview::class, InterviewFocus::class],
+    version = 1,
+    exportSchema = true,
+)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun subjectDao(): SubjectDao
+    abstract fun topicDao(): TopicDao
+    abstract fun problemDao(): ProblemDao
+    abstract fun interviewDao(): InterviewDao
+
+    companion object {
+        private const val DB_NAME = "prepvault.db"
+
+        /** Seeded on first launch, in this order. Second value = isTemplated. */
+        val SEED_SUBJECTS = listOf(
+            "DSA" to false,
+            "OS" to false,
+            "DBMS" to false,
+            "CN" to false,
+            "OOP" to false,
+            "System Design" to false,
+            "Projects" to true,
+            "Research" to true,
+            "AI/ML" to false,
+            "DevOps" to false,
+        )
+
+        fun build(context: Context): AppDatabase =
+            Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, DB_NAME)
+                .addCallback(SeedCallback)
+                .build()
+    }
+
+    /** Runs once, when the database file is first created. */
+    private object SeedCallback : Callback() {
+        override fun onCreate(db: SupportSQLiteDatabase) {
+            SEED_SUBJECTS.forEach { (name, templated) ->
+                db.execSQL(
+                    "INSERT OR IGNORE INTO subjects (name, isTemplated) VALUES (?, ?)",
+                    arrayOf<Any>(name, if (templated) 1 else 0),
+                )
+            }
+        }
+    }
+}
