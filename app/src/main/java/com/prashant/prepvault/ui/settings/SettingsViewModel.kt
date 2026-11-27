@@ -78,6 +78,8 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 
     fun import(uri: Uri) = run("Import") {
         val backup = container.backup.import(uri)
+        // A backup may lack a built-in reminder (old format or hand-edited): put it back.
+        repository.ensureBuiltInReminders()
         reminders.resyncAll(repository.allStates())
         reminders.syncAllReminders(repository.allReminders(), replace = true)
         "Imported ${backup.counts()}"
