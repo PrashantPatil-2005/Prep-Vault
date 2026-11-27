@@ -31,6 +31,7 @@ import com.prashant.prepvault.ui.components.RequestNotificationPermission
 import com.prashant.prepvault.ui.dsa.DsaScreen
 import com.prashant.prepvault.ui.dsa.DsaTab
 import com.prashant.prepvault.ui.settings.DebugNotificationsScreen
+import com.prashant.prepvault.ui.settings.SettingsScreen
 import com.prashant.prepvault.ui.home.HomeScreen
 import com.prashant.prepvault.ui.interviews.InterviewDetailScreen
 import com.prashant.prepvault.ui.interviews.InterviewEditScreen
@@ -63,6 +64,7 @@ import kotlin.reflect.KClass
 /** Full-screen card pager. source = ReviseSource.*; id is the subject or interview id (0 for due). */
 @Serializable data class ReviseSessionRoute(val source: String, val id: Long = 0, val deep: Boolean = false)
 @Serializable data object DebugNotificationsRoute
+@Serializable data object SettingsRoute
 
 private enum class Tab(
     val label: String,
@@ -71,7 +73,7 @@ private enum class Tab(
     /** Routes that highlight this tab: the tab root plus the screens opened from it. */
     val routeClasses: List<KClass<*>>,
 ) {
-    Home("Home", Icons.Filled.Home, HomeRoute, listOf(HomeRoute::class)),
+    Home("Home", Icons.Filled.Home, HomeRoute, listOf(HomeRoute::class, SettingsRoute::class)),
     Library(
         "Library", Icons.AutoMirrored.Filled.LibraryBooks, LibraryRoute,
         listOf(LibraryRoute::class, SubjectRoute::class, TopicEditRoute::class, TopicRoute::class),
@@ -146,6 +148,13 @@ fun PrepVaultNavHost(deepLink: DeepLink? = null, onDeepLinkHandled: () -> Unit =
                     onOpenDsaDue = { navController.navigate(DsaRoute(DsaTab.DUE)) },
                     onOpenTopic = { navController.navigate(TopicRoute(it)) },
                     onOpenSubject = { navController.navigate(SubjectRoute(it)) },
+                    onSettings = { navController.navigate(SettingsRoute) },
+                )
+            }
+            composable<SettingsRoute> {
+                SettingsScreen(
+                    onBack = { navController.popBackStack() },
+                    onDebug = { navController.navigate(DebugNotificationsRoute) },
                 )
             }
             composable<LibraryRoute> {

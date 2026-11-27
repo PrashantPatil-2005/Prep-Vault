@@ -4,13 +4,16 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 // All dates are epoch millis (Long). No type converters.
+// Entities are @Serializable so the JSON backup writes them as-is.
 
 @Entity(
     tableName = "subjects",
     indices = [Index(value = ["name"], unique = true)],
 )
+@Serializable
 data class Subject(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
@@ -36,6 +39,7 @@ object TopicStatus {
     ],
     indices = [Index("subjectId"), Index("nextReview")],
 )
+@Serializable
 data class Topic(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val subjectId: Long,
@@ -58,6 +62,7 @@ object Difficulty {
 }
 
 @Entity(tableName = "problems", indices = [Index("nextReview")])
+@Serializable
 data class Problem(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val title: String,
@@ -88,6 +93,7 @@ object InterviewStatus {
 }
 
 @Entity(tableName = "interviews", indices = [Index("dateTime")])
+@Serializable
 data class Interview(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val company: String,
@@ -118,6 +124,7 @@ data class Interview(
     ],
     indices = [Index("subjectId")],
 )
+@Serializable
 data class InterviewFocus(
     val interviewId: Long,
     val subjectId: Long,

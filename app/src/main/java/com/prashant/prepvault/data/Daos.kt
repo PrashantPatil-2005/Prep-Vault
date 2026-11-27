@@ -57,6 +57,10 @@ interface SubjectDao {
 
     @Delete
     suspend fun delete(subject: Subject)
+
+    /** Cascades to topics and interview_focus. Used by backup import. */
+    @Query("DELETE FROM subjects")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -177,6 +181,9 @@ interface ProblemDao {
 
     @Delete
     suspend fun delete(problem: Problem)
+
+    @Query("DELETE FROM problems")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -224,6 +231,13 @@ interface InterviewDao {
 
     @Delete
     suspend fun delete(interview: Interview)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(interviews: List<Interview>)
+
+    /** Cascades to interview_focus. Used by backup import. */
+    @Query("DELETE FROM interviews")
+    suspend fun deleteAll()
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertFocus(focus: List<InterviewFocus>)

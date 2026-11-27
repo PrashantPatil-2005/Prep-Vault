@@ -2,6 +2,7 @@ package com.prashant.prepvault
 
 import android.app.Application
 import android.content.Context
+import com.prashant.prepvault.backup.BackupManager
 import com.prashant.prepvault.data.AppDatabase
 import com.prashant.prepvault.data.Repository
 import com.prashant.prepvault.notify.NotificationHelper
@@ -15,6 +16,7 @@ class AppContainer(context: Context) {
     val repository: Repository by lazy { Repository(database) }
     val notifyPrefs: NotifyPrefs by lazy { NotifyPrefs(appContext) }
     val reminders: Reminders by lazy { Reminders(appContext, notifyPrefs) }
+    val backup: BackupManager by lazy { BackupManager(appContext, database) }
 }
 
 class PrepVaultApp : Application() {

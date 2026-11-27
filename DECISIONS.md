@@ -62,3 +62,14 @@ Choices not covered by CLAUDE.md. Simplest option picked each time.
 - Progress bar per subject = topics with status Done / total topics. Subjects with no topics are hidden.
 - Tapping "Topics due" opens a Revise session for everything due; "Problems due" opens DSA on Due.
 - Tapping the interview card opens its detail; the Revise button starts Revise for that interview.
+
+## Step 9 - Settings and backup
+- Configurable times: daily one-liner and DSA reminder. Interview alert times stay fixed as in
+  CLAUDE.md and are shown as text only.
+- Backup is one pretty-printed JSON file: {version, exportedAt, subjects, topics, problems,
+  interviews, interviewFocus}. Entities are annotated @Serializable directly; ids are preserved.
+- Import REPLACES all data (after a confirm dialog) in one Room transaction, then re-schedules
+  interview alerts from the imported interviews. Unknown JSON keys are ignored; a backup with no
+  subjects or from a newer version is rejected. Orphan rows (bad foreign keys) are dropped.
+- Notification time prefs are NOT part of the backup (device settings, not data).
+- The hidden debug screen is also reachable by tapping "Version" in Settings 5 times.
