@@ -106,6 +106,9 @@ interface TopicDao {
     )
     suspend fun oneLinerCandidates(cutoff: Long): List<Topic>
 
+    @Query("SELECT * FROM topics ORDER BY RANDOM() LIMIT 1")
+    suspend fun random(): Topic?
+
     @Query("SELECT * FROM topics")
     suspend fun all(): List<Topic>
 
@@ -188,6 +191,10 @@ interface InterviewDao {
 
     @Query("SELECT * FROM interviews WHERE id = :id")
     fun observe(id: Long): Flow<Interview?>
+
+    /** Next upcoming interview, or the closest past one if none is ahead. */
+    @Query("SELECT * FROM interviews ORDER BY (dateTime >= :now) DESC, ABS(dateTime - :now) ASC LIMIT 1")
+    suspend fun closest(now: Long): Interview?
 
     @Query(
         """

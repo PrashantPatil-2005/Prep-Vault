@@ -29,12 +29,18 @@ class InterviewDetailViewModel(private val container: AppContainer, interviewId:
 
     fun setStatus(status: Int) {
         val i = uiState.value.interview ?: return
-        viewModelScope.launch { repository.saveInterview(i.copy(status = status), uiState.value.focus.map { it.id }) }
+        viewModelScope.launch {
+            val updated = i.copy(status = status)
+            repository.saveInterview(updated, uiState.value.focus.map { it.id })
+            // Not upcoming any more -> alerts are cancelled; back to upcoming -> rescheduled.
+            container.reminders.scheduleInterview(updated)
+        }
     }
 
     fun delete(onDeleted: () -> Unit) {
         val i = uiState.value.interview ?: return
         viewModelScope.launch {
+            container.reminders.cancelInterview(i.id)
             repository.deleteInterview(i)
             onDeleted()
         }

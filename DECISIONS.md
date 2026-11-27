@@ -37,3 +37,21 @@ Choices not covered by CLAUDE.md. Simplest option picked each time.
 - Problems have no confidence field, so Got it / Shaky only changes their stage and dates.
 - The session hides the bottom bar (full screen). Close returns to where it was opened from.
 - Problem cards show an "Open problem" button for the problem link; topic cards show "Open in Drive".
+
+## Step 7 - Notifications
+- Daily one-liner and DSA reminder use 24 h PeriodicWork with an initial delay to the chosen time
+  (no exact alarms, no extra permission). WorkManager may run them a little late under Doze, and
+  they can drift slowly; changing a time in Settings re-aligns them.
+- Scheduled with KEEP on every app start, so opening the app never resets them.
+- Interview alerts: one-time unique work named interview_<id>_<kind>. Saving an interview replaces all
+  three; alerts whose time already passed are skipped; changing status away from Upcoming or deleting
+  cancels them. The worker also re-checks the interview still exists and is upcoming.
+- Notification times are kept in SharedPreferences (no DataStore, to stay inside the stack list).
+- POST_NOTIFICATIONS is requested on app start (Android 13+) whenever it isn't granted. Android stops
+  showing the prompt after two denials.
+- Hidden debug screen: long-press the "Revise" header. Each button queues a one-time worker 1 minute out.
+  Debug variants post even when nothing is due (with a note), and the interview alert uses the next
+  upcoming interview (or the closest past one).
+- Notification taps open on top of Home, so Back goes to Home. Daily -> topic detail,
+  DSA -> DSA tab on Due, interview -> Revise session for that interview.
+- MainActivity is singleTop; a tap while the app is open is delivered via onNewIntent.

@@ -1,6 +1,8 @@
 package com.prashant.prepvault.ui.revise
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -35,8 +37,9 @@ import com.prashant.prepvault.ui.components.appViewModel
 import com.prashant.prepvault.ui.components.formatCountdown
 
 /** Revise tab: pick a source (everything due, an interview, a subject) and Rapid or Deep. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ReviseScreen(onStart: (source: String, id: Long, deep: Boolean) -> Unit) {
+fun ReviseScreen(onStart: (source: String, id: Long, deep: Boolean) -> Unit, onDebug: () -> Unit) {
     val viewModel = appViewModel { ReviseViewModel(it.container.repository) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var deep by rememberSaveable { mutableStateOf(false) }
@@ -47,7 +50,14 @@ fun ReviseScreen(onStart: (source: String, id: Long, deep: Boolean) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
-            Text("Revise", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 8.dp))
+            // Long-press the header: hidden notification debug screen.
+            Text(
+                "Revise",
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier
+                    .padding(top = 8.dp)
+                    .combinedClickable(onClick = {}, onLongClick = onDebug),
+            )
         }
         item {
             ModeToggle(deep = deep, onChange = { deep = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))

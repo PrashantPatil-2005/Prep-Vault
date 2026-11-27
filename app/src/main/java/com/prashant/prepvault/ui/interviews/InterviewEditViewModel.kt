@@ -92,7 +92,9 @@ class InterviewEditViewModel(
                 jdLink = f.jdLink.trim(),
                 notes = f.notes.trimEnd(),
             )
-            repository.saveInterview(interview, f.focus.toList())
+            val id = repository.saveInterview(interview, f.focus.toList())
+            // Unique work per interview id: an edit replaces the old alerts.
+            container.reminders.scheduleInterview(interview.copy(id = id))
             _form.update { it.copy(saved = true) }
         }
     }

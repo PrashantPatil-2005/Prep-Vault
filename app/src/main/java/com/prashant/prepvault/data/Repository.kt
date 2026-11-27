@@ -50,6 +50,8 @@ class Repository(db: AppDatabase) {
     suspend fun randomOneLinerTopic(): Topic? =
         topics.oneLinerCandidates(Spaced.dueCutoff()).randomOrNull()
 
+    suspend fun randomTopic(): Topic? = topics.random()
+
     // ---- Problems ----
     fun observeProblems(): Flow<List<Problem>> = problems.observeAll()
     fun observeDueProblems(): Flow<List<Problem>> = problems.observeDue(Spaced.dueCutoff())
@@ -77,6 +79,7 @@ class Repository(db: AppDatabase) {
     fun observeUpcomingInterviews(): Flow<List<Interview>> =
         interviews.observeUpcoming(System.currentTimeMillis())
     suspend fun getInterview(id: Long): Interview? = interviews.get(id)
+    suspend fun closestInterview(): Interview? = interviews.closest(System.currentTimeMillis())
     fun observeInterview(id: Long): Flow<Interview?> = interviews.observe(id)
     fun observeFocusSubjects(interviewId: Long): Flow<List<Subject>> = interviews.observeFocusSubjects(interviewId)
     suspend fun focusSubjectIds(interviewId: Long): List<Long> = interviews.focusSubjectIds(interviewId)

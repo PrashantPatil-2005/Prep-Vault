@@ -14,6 +14,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -25,7 +26,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.prashant.prepvault.notify.DeepLink
+import com.prashant.prepvault.ui.components.RequestNotificationPermission
 import com.prashant.prepvault.ui.dsa.DsaScreen
+import com.prashant.prepvault.ui.dsa.DsaTab
+import com.prashant.prepvault.ui.settings.DebugNotificationsScreen
 import com.prashant.prepvault.ui.home.HomeScreen
 import com.prashant.prepvault.ui.interviews.InterviewDetailScreen
 import com.prashant.prepvault.ui.interviews.InterviewEditScreen
@@ -43,7 +48,8 @@ import kotlin.reflect.KClass
 // Type-safe routes (Navigation Compose + kotlinx-serialization).
 @Serializable data object HomeRoute
 @Serializable data object LibraryRoute
-@Serializable data object DsaRoute
+/** tab = DsaTab.*, so the DSA notification can open straight on Due. */
+@Serializable data class DsaRoute(val tab: Int = DsaTab.ALL)
 @Serializable data object InterviewsRoute
 @Serializable data object ReviseRoute
 
@@ -56,6 +62,7 @@ import kotlin.reflect.KClass
 @Serializable data class InterviewRoute(val interviewId: Long)
 /** Full-screen card pager. source = ReviseSource.*; id is the subject or interview id (0 for due). */
 @Serializable data class ReviseSessionRoute(val source: String, val id: Long = 0, val deep: Boolean = false)
+@Serializable data object DebugNotificationsRoute
 
 private enum class Tab(
     val label: String,
@@ -69,22 +76,41 @@ private enum class Tab(
         "Library", Icons.AutoMirrored.Filled.LibraryBooks, LibraryRoute,
         listOf(LibraryRoute::class, SubjectRoute::class, TopicEditRoute::class, TopicRoute::class),
     ),
-    Dsa("DSA", Icons.Filled.Code, DsaRoute, listOf(DsaRoute::class)),
+    Dsa("DSA", Icons.Filled.Code, DsaRoute(), listOf(DsaRoute::class)),
     Interviews(
         "Interviews", Icons.Filled.Event, InterviewsRoute,
         listOf(InterviewsRoute::class, InterviewRoute::class, InterviewEditRoute::class),
     ),
-    Revise("Revise", Icons.Filled.Bolt, ReviseRoute, listOf(ReviseRoute::class)),
+    Revise("Revise", Icons.Filled.Bolt, ReviseRoute, listOf(ReviseRoute::class, DebugNotificationsRoute::class)),
 }
 
 private fun NavDestination.tab(): Tab? = Tab.entries.firstOrNull { tab -> tab.routeClasses.any { hasRoute(it) } }
 
+private fun DeepLink.toRoute(): Any? = when (destination) {
+    DeepLink.TOPIC -> if (id != 0L) TopicRoute(id) else LibraryRoute
+    DeepLink.DSA_DUE -> DsaRoute(DsaTab.DUE)
+    DeepLink.REVISE_INTERVIEW -> ReviseSessionRoute(ReviseSource.INTERVIEW, id)
+    else -> null
+}
+
 @Composable
-fun PrepVaultNavHost() {
+fun PrepVaultNavHost(deepLink: DeepLink? = null, onDeepLinkHandled: () -> Unit = {}) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentTab = backStackEntry?.destination?.tab()
     val fullScreen = backStackEntry?.destination?.hasRoute(ReviseSessionRoute::class) == true
+
+    RequestNotificationPermission()
+
+    // Notification tap: open the target on top of Home, so Back returns to Home.
+    LaunchedEffect(deepLink) {
+        val route = deepLink?.toRoute() ?: return@LaunchedEffect
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id)
+            launchSingleTop = true
+        }
+        onDeepLinkHandled()
+    }
 
     Scaffold(
         bottomBar = {
@@ -141,7 +167,7 @@ fun PrepVaultNavHost() {
                     onEdit = { subjectId, topicId -> navController.navigate(TopicEditRoute(subjectId, topicId)) },
                 )
             }
-            composable<DsaRoute> { DsaScreen() }
+            composable<DsaRoute> { entry -> DsaScreen(initialTab = entry.toRoute<DsaRoute>().tab) }
             composable<InterviewsRoute> {
                 InterviewsScreen(
                     onAdd = { navController.navigate(InterviewEditRoute()) },
@@ -172,9 +198,13 @@ fun PrepVaultNavHost() {
                 )
             }
             composable<ReviseRoute> {
-                ReviseScreen(onStart = { source, id, deep ->
-                    navController.navigate(ReviseSessionRoute(source, id, deep))
-                })
+                ReviseScreen(
+                    onStart = { source, id, deep -> navController.navigate(ReviseSessionRoute(source, id, deep)) },
+                    onDebug = { navController.navigate(DebugNotificationsRoute) },
+                )
+            }
+            composable<DebugNotificationsRoute> {
+                DebugNotificationsScreen(onBack = { navController.popBackStack() })
             }
         }
     }
