@@ -138,7 +138,7 @@ interface ProblemDao {
     @Query("SELECT * FROM problems WHERE id = :id")
     suspend fun get(id: Long): Problem?
 
-    // Revision ordering for problems is ProblemRules.revisionOrder, applied by the Repository.
+    // Revision ordering for problems is ProblemRules.queue, applied by the Repository.
     @Query("SELECT * FROM problems WHERE nextReview IS NOT NULL AND nextReview < :cutoff")
     fun observeDue(cutoff: Long): Flow<List<Problem>>
 

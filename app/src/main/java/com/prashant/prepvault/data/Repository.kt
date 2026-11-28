@@ -60,7 +60,7 @@ class Repository(db: AppDatabase) {
     // ---- Problems ----
     fun observeProblems(): Flow<List<Problem>> = problems.observeAll()
     fun observeDueProblems(): Flow<List<Problem>> =
-        problems.observeDue(Spaced.dueCutoff()).map { it.sortedWith(ProblemRules.revisionOrder) }
+        problems.observeDue(Spaced.dueCutoff()).map { ProblemRules.queue(it) }
     suspend fun dueProblemCount(): Int = problems.dueCount(Spaced.dueCutoff())
     suspend fun getProblem(id: Long): Problem? = problems.get(id)
 
@@ -185,7 +185,7 @@ class Repository(db: AppDatabase) {
     /** Everything due today: due topics then due problems, each in revision order. */
     suspend fun revisionQueueDue(): Pair<List<Topic>, List<Problem>> {
         val cutoff = Spaced.dueCutoff()
-        return topics.due(cutoff) to problems.due(cutoff).sortedWith(ProblemRules.revisionOrder)
+        return topics.due(cutoff) to ProblemRules.queue(problems.due(cutoff))
     }
 
     private suspend fun revisionQueueForSubjects(subjectIds: List<Long>): Pair<List<Topic>, List<Problem>> {
@@ -194,7 +194,7 @@ class Repository(db: AppDatabase) {
         val topicList = topics.forSubjectsRevisionOrder(subjectIds, cutoff)
         val dsaId = subjects.getByName("DSA")?.id
         val problemList = if (dsaId != null && dsaId in subjectIds) {
-            problems.all().sortedWith(ProblemRules.revisionOrder)
+            ProblemRules.queue(problems.all())
         } else {
             emptyList()
         }

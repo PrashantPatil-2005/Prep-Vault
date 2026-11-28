@@ -38,7 +38,7 @@ class DsaViewModel(private val repository: Repository) : ViewModel() {
 
     val uiState: StateFlow<DsaUiState> = repository.observeProblems()
         .map { all ->
-            val due = all.filter { Spaced.isDue(it.nextReview) }.sortedWith(ProblemRules.revisionOrder)
+            val due = ProblemRules.queue(all.filter { Spaced.isDue(it.nextReview) })
             val groups = all.groupBy { it.pattern.trim().ifEmpty { DsaPatterns.UNSORTED } }
                 .map { (pattern, list) -> PatternGroup(pattern, list.sortedBy { it.title.lowercase() }) }
                 .sortedWith(compareByDescending<PatternGroup> { it.problems.size }.thenBy { it.pattern })
