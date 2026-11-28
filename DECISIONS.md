@@ -36,6 +36,7 @@ Choices not covered by CLAUDE.md. Simplest option picked each time.
 - The queue is a snapshot taken when the session opens. Each card can be answered once; answering
   auto-advances. Swiping past a card without answering counts as skipped.
 - Problems have no confidence field, so Got it / Shaky only changes their stage and dates.
+  (Superseded in 1.3 by "DSA problem confidence" below.)
 - The session hides the bottom bar (full screen). Close returns to where it was opened from.
 - Problem cards show an "Open problem" button for the problem link; topic cards show "Open in Drive".
 
@@ -133,3 +134,18 @@ Replaces the step 4 interview decisions above: one Application per company with 
 - JUnit 4 added as testImplementation only (not shipped). BackupCodec split out of BackupManager so
   v1/v2/v3 decoding is unit-tested too.
 - versionCode 3 / versionName 1.2.
+
+## DSA problem confidence (Room v4, app 1.3)
+- Default 3, for existing rows (ALTER TABLE ... DEFAULT 3), new problems and v1-v3 backups.
+- Queue order for problems: lowest confidence, then earliest due date (unscheduled last), then least
+  recently reviewed, then id. It applies to "Everything due", DSA subject/application sessions and the
+  DSA Due tab. This differs from topics (due first): in a subject or application session a weak problem
+  that is not due yet comes before a strong one that is due.
+- Ordering lives in Kotlin (ProblemRules.revisionOrder), not SQL, so it can be unit-tested.
+- The slider is on the add/edit sheet (the app has no separate problem detail screen). For an existing
+  problem it saves on release, so Cancel does not undo a slider change. For a new problem it is saved
+  with Save.
+- A new problem's starting confidence is whatever the add sheet's slider shows (3 unless moved).
+- Backup values outside 1..5 are clamped rather than rejecting the whole file.
+- The migration unit test checks the SQL and exported schema only. Executing it needs either a device
+  test or a new test dependency; it is covered by the phone upgrade test instead.
