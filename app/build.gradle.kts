@@ -31,9 +31,9 @@ android {
         applicationId = "com.prashant.prepvault"
         minSdk = 26
         targetSdk = 37
-        // 2 / 1.1: applications with rounds (Room v2).
-        versionCode = 2
-        versionName = "1.1"
+        // 2 / 1.1: applications with rounds (Room v2). 3 / 1.2: custom reminders (Room v3).
+        versionCode = 3
+        versionName = "1.2"
     }
 
     signingConfigs {
