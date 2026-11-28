@@ -25,6 +25,8 @@ Choices not covered by CLAUDE.md. Simplest option picked each time.
   patterns already used. Problems with a blank pattern are grouped under "No pattern".
 - Tapping a problem opens the same sheet in edit mode (with Delete). The link icon opens the URL.
 - The add/edit problem sheet opens fully expanded (half-height state skipped).
+  Fixed in 1.3: the first implementation passed the wrong state set to rememberBottomSheetState and
+  crashed every add/edit sheet (problem, round, reminder) on open. All use rememberExpandedSheetState().
 - By-pattern groups are ordered by problem count, largest first.
 
 ## Step 6 - Revise
@@ -149,3 +151,27 @@ Replaces the step 4 interview decisions above: one Application per company with 
 - Backup values outside 1..5 are clamped rather than rejecting the whole file.
 - The migration unit test checks the SQL and exported schema only. Executing it needs either a device
   test or a new test dependency; it is covered by the phone upgrade test instead.
+
+## Automatic backup (app 1.3)
+- No new dependency or permission: framework DocumentsContract with a persisted tree URI.
+- The folder picker is limited to on-device storage (EXTRA_LOCAL_ONLY) to keep the app offline.
+  Android may refuse the storage root or Downloads itself; make or pick a subfolder.
+- File name: prepvault-auto-yyyyMMdd-HHmmss.json (local time). Manual export keeps its
+  prepvault-backup-* name and is never touched.
+- Retention matches the "prepvault-auto-" prefix only (not folders), newest 7 by name, and always
+  keeps the file just written. Any file you name with that prefix in the folder counts as ours.
+- "Back up now" files count toward the 7, so pressing it often shortens the history in days.
+- Pruning runs only after a successful write; a failed write removes its own partial file. A failed
+  delete is ignored and retried at the next backup.
+- Schedule: one 24 h PeriodicWork, KEEP on app start. WorkManager runs it once right after it is
+  enabled, then about daily (may be late). No constraints, no retry: a failure waits for the next day.
+- One notification per run of failures, from background runs only ("Back up now" shows a snackbar).
+  It resets after a success, a new folder or toggling the switch. Tapping it opens Settings. If
+  notifications are blocked it stays pending.
+- Opening Settings checks folder access and shows "access lost" without waiting for a run.
+- Turning the switch on with no folder opens the picker; cancelling leaves it off. "Back up now"
+  works with the switch off once a folder is chosen.
+- One lock covers import, manual export and auto backup; a backup due during an import waits for it.
+  Export now reads all tables in one transaction.
+- Folder, switch and last-backup status are device settings and are not inside the backup file.
+- Auto backup ships in the same 1.3 version as problem confidence (no separate version bump).
