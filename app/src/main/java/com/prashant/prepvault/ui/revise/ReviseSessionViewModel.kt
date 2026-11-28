@@ -94,8 +94,16 @@ class ReviseSessionViewModel(
                             }
                         }
                     }
-                    is ReviseCard.ProblemCard ->
-                        repository.getProblem(card.problem.id)?.let { repository.reviewProblem(it, gotIt) }
+                    is ReviseCard.ProblemCard -> repository.getProblem(card.problem.id)?.let { current ->
+                        repository.reviewProblem(current, gotIt)
+                        repository.getProblem(current.id)?.let { updated ->
+                            _state.update { s ->
+                                s.copy(cards = s.cards.toMutableList().also { list ->
+                                    list[index] = card.copy(problem = updated)
+                                })
+                            }
+                        }
+                    }
                 }
             }
         }

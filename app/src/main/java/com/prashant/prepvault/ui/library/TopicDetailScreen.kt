@@ -23,12 +23,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.prashant.prepvault.data.Spaced
 import com.prashant.prepvault.data.TopicStatus
 import com.prashant.prepvault.ui.components.BackButton
+import com.prashant.prepvault.ui.components.ConfidenceSlider
 import com.prashant.prepvault.ui.components.ConfirmDialog
 import com.prashant.prepvault.ui.components.EmptyState
 import com.prashant.prepvault.ui.components.SectionLabel
@@ -47,7 +45,6 @@ import com.prashant.prepvault.ui.components.appViewModel
 import com.prashant.prepvault.ui.components.formatDate
 import com.prashant.prepvault.ui.components.openLink
 import com.prashant.prepvault.ui.components.statusLabel
-import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -145,27 +142,6 @@ fun TopicDetailScreen(topicId: Long, onBack: () -> Unit, onEdit: (subjectId: Lon
             text = "\"${topic.title}\" will be removed permanently.",
             onConfirm = { viewModel.delete(onBack) },
             onDismiss = { confirmDelete = false },
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ConfidenceSlider(confidence: Int, onChange: (Int) -> Unit) {
-    // SliderState-based Slider (Material 3 1.5): the state holds value, steps and range.
-    val state = rememberSliderState(
-        confidence.toFloat(),
-        Spaced.MAX_CONFIDENCE - Spaced.MIN_CONFIDENCE - 1,
-        Spaced.MIN_CONFIDENCE.toFloat()..Spaced.MAX_CONFIDENCE.toFloat(),
-    )
-    // Keep in sync when confidence changes elsewhere (e.g. a revise session).
-    LaunchedEffect(confidence) { state.value = confidence.toFloat() }
-    Column {
-        SectionLabel("Confidence: ${state.value.roundToInt()}/5")
-        Slider(
-            state,
-            onValueChange = { state.value = it },
-            onValueChangeFinished = { onChange(state.value.roundToInt()) },
         )
     }
 }

@@ -100,6 +100,7 @@ fun DsaScreen(initialTab: Int = DsaTab.ALL) {
             patternOptions = state.patternOptions,
             onSave = viewModel::save,
             onDelete = viewModel::delete,
+            onConfidence = viewModel::setConfidence,
             onDismiss = { sheetOpen = false },
         )
     }
@@ -172,8 +173,10 @@ private fun ProblemRow(problem: Problem, onOpen: (Problem) -> Unit, onLink: (Pro
                     }
                     Text(problem.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                val meta = listOf(difficultyLabel(problem.difficulty), problem.pattern, problem.platform)
-                    .filter { it.isNotBlank() }.joinToString(" · ")
+                val meta = listOf(
+                    difficultyLabel(problem.difficulty), problem.pattern, problem.platform,
+                    "confidence ${problem.confidence}/5",
+                ).filter { it.isNotBlank() }.joinToString(" · ")
                 Text(meta, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (problem.insight.isNotBlank()) {
                     Text(

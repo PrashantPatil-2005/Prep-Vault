@@ -194,7 +194,8 @@ private fun ProblemContent(card: ReviseCard.ProblemCard, onLink: (String) -> Uni
     Text("DSA · ${p.pattern.ifBlank { "No pattern" }}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     Text(p.title, style = MaterialTheme.typography.headlineSmall)
     Text(
-        listOf(difficultyLabel(p.difficulty), p.platform).filter { it.isNotBlank() }.joinToString(" · "),
+        listOf(difficultyLabel(p.difficulty), p.platform, "Confidence ${p.confidence}/5")
+            .filter { it.isNotBlank() }.joinToString(" · "),
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

@@ -42,6 +42,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.prashant.prepvault.data.Difficulty
 import com.prashant.prepvault.data.Problem
+import com.prashant.prepvault.ui.components.ConfidenceSlider
 import com.prashant.prepvault.ui.components.SectionLabel
 
 fun difficultyLabel(d: Int): String = when (d) {
@@ -50,7 +51,10 @@ fun difficultyLabel(d: Int): String = when (d) {
     else -> "Medium"
 }
 
-/** Add (problem = null) or edit a problem in a bottom sheet. Only title is required. */
+/**
+ * Add (problem = null) or edit a problem in a bottom sheet. Only title is required.
+ * For an existing problem the confidence slider saves on release ([onConfidence]), like topics.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProblemSheet(
@@ -58,6 +62,7 @@ fun ProblemSheet(
     patternOptions: List<String>,
     onSave: (Problem) -> Unit,
     onDelete: (Problem) -> Unit,
+    onConfidence: (Problem, Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val base = problem ?: Problem(title = "", solved = true)
@@ -68,6 +73,7 @@ fun ProblemSheet(
     var difficulty by rememberSaveable { mutableIntStateOf(base.difficulty) }
     var insight by rememberSaveable { mutableStateOf(base.insight) }
     var solved by rememberSaveable { mutableStateOf(base.solved) }
+    var confidence by rememberSaveable { mutableIntStateOf(base.confidence) }
     var patternMenu by rememberSaveable { mutableStateOf(false) }
 
     // Open fully expanded: start Hidden (per the 1.5 API) and skip the half-height state.
@@ -135,6 +141,10 @@ fun ProblemSheet(
                     FilterChip(selected = difficulty == d, onClick = { difficulty = d }, label = { Text(difficultyLabel(d)) })
                 }
             }
+            ConfidenceSlider(confidence) { value ->
+                confidence = value
+                if (problem != null) onConfidence(problem, value)
+            }
             OutlinedTextField(
                 value = insight,
                 onValueChange = { insight = it },
@@ -168,6 +178,7 @@ fun ProblemSheet(
                                 difficulty = difficulty,
                                 insight = insight.trim(),
                                 solved = solved,
+                                confidence = confidence,
                             )
                         )
                         onDismiss()

@@ -3,6 +3,7 @@ package com.prashant.prepvault.ui.dsa
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.prashant.prepvault.data.Problem
+import com.prashant.prepvault.data.ProblemRules
 import com.prashant.prepvault.data.Repository
 import com.prashant.prepvault.data.Spaced
 import kotlinx.coroutines.flow.SharingStarted
@@ -37,7 +38,7 @@ class DsaViewModel(private val repository: Repository) : ViewModel() {
 
     val uiState: StateFlow<DsaUiState> = repository.observeProblems()
         .map { all ->
-            val due = all.filter { Spaced.isDue(it.nextReview) }.sortedBy { it.lastReviewed ?: 0L }
+            val due = all.filter { Spaced.isDue(it.nextReview) }.sortedWith(ProblemRules.revisionOrder)
             val groups = all.groupBy { it.pattern.trim().ifEmpty { DsaPatterns.UNSORTED } }
                 .map { (pattern, list) -> PatternGroup(pattern, list.sortedBy { it.title.lowercase() }) }
                 .sortedWith(compareByDescending<PatternGroup> { it.problems.size }.thenBy { it.pattern })
@@ -56,6 +57,10 @@ class DsaViewModel(private val repository: Repository) : ViewModel() {
         viewModelScope.launch {
             if (problem.id == 0L) repository.addProblem(problem) else repository.updateProblem(problem)
         }
+    }
+
+    fun setConfidence(problem: Problem, confidence: Int) {
+        viewModelScope.launch { repository.setProblemConfidence(problem.id, confidence) }
     }
 
     fun delete(problem: Problem) {
