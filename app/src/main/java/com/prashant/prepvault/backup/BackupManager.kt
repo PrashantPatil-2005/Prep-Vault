@@ -116,10 +116,13 @@ object BackupCodec {
 
 /** JSON export/import of the whole database through Storage Access Framework URIs. */
 class BackupManager(private val context: Context, private val db: AppDatabase) {
+    /** Held by import, export and auto backup so they never overlap. */
+    val lock = BackupLock()
 
-    suspend fun export(uri: Uri): BackupCounts = withContext(Dispatchers.IO) {
+    /** The whole database, read in one transaction so the file is consistent. */
+    private suspend fun snapshot(): Backup = db.withTransaction {
         val apps = db.applicationDao()
-        val backup = Backup(
+        Backup(
             exportedAt = System.currentTimeMillis(),
             subjects = db.subjectDao().all().sortedBy { it.id },
             topics = db.topicDao().all(),
@@ -129,13 +132,26 @@ class BackupManager(private val context: Context, private val db: AppDatabase) {
             applicationFocus = apps.allFocus(),
             reminders = db.reminderDao().all(),
         )
-        val out = context.contentResolver.openOutputStream(uri, "wt") ?: error("Couldn't open the file for writing")
-        out.bufferedWriter().use { it.write(BackupCodec.encode(backup)) }
-        backup.counts()
+    }
+
+    /** Same JSON as a manual export. Callers must already hold [lock]. */
+    suspend fun snapshotJson(): String = BackupCodec.encode(snapshot())
+
+    suspend fun export(uri: Uri): BackupCounts = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val backup = snapshot()
+            val out = context.contentResolver.openOutputStream(uri, "wt") ?: error("Couldn't open the file for writing")
+            out.bufferedWriter().use { it.write(BackupCodec.encode(backup)) }
+            backup.counts()
+        }
     }
 
     /** Replaces ALL current data with the backup, in one transaction. Returns what was imported. */
     suspend fun import(uri: Uri): Backup = withContext(Dispatchers.IO) {
+        lock.withLock { importLocked(uri) }
+    }
+
+    private suspend fun importLocked(uri: Uri): Backup {
         val input = context.contentResolver.openInputStream(uri) ?: error("Couldn't open the file")
         val backup = BackupCodec.decode(input.bufferedReader().use { it.readText() })
         require(backup.subjects.isNotEmpty()) { "Backup has no subjects" }
@@ -161,7 +177,7 @@ class BackupManager(private val context: Context, private val db: AppDatabase) {
                 db.reminderDao().upsertAll(backup.reminders)
             }
         }
-        backup
+        return backup
     }
 
     companion object {

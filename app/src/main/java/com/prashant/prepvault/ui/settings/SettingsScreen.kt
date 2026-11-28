@@ -1,6 +1,8 @@
 package com.prashant.prepvault.ui.settings
 
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -32,12 +34,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.prashant.prepvault.backup.AutoBackupFiles
 import com.prashant.prepvault.data.Reminder
 import com.prashant.prepvault.data.ReminderSchedule
 import com.prashant.prepvault.notify.NotificationHelper
@@ -45,7 +49,14 @@ import com.prashant.prepvault.ui.components.ConfirmDialog
 import com.prashant.prepvault.ui.components.BackButton
 import com.prashant.prepvault.ui.components.SectionLabel
 import com.prashant.prepvault.ui.components.appViewModel
+import com.prashant.prepvault.ui.components.formatDateTime
 import java.time.LocalDate
+
+/** System folder picker limited to on-device storage, so auto backup stays offline. */
+private object LocalFolderContract : ActivityResultContracts.OpenDocumentTree() {
+    override fun createIntent(context: Context, input: Uri?): Intent =
+        super.createIntent(context, input).putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+}
 
 @Composable
 private fun SettingRow(
@@ -93,6 +104,8 @@ fun SettingsScreen(onBack: () -> Unit, onDebug: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val reminders by viewModel.reminderList.collectAsStateWithLifecycle()
     val linkOptions by viewModel.linkOptions.collectAsStateWithLifecycle()
+    val autoBackup by viewModel.autoBackup.collectAsStateWithLifecycle()
+    var enableAfterPick by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     var editing by remember { mutableStateOf<Reminder?>(null) }
@@ -105,6 +118,11 @@ fun SettingsScreen(onBack: () -> Unit, onDebug: () -> Unit) {
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         confirmImport = uri
+    }
+
+    val folderLauncher = rememberLauncherForActivityResult(LocalFolderContract) { uri ->
+        if (uri != null) viewModel.setBackupFolder(uri, enableAfterPick)
+        enableAfterPick = false
     }
 
     LaunchedEffect(state.message) {
@@ -162,6 +180,48 @@ fun SettingsScreen(onBack: () -> Unit, onDebug: () -> Unit) {
             SettingRow("Import from JSON", "Replaces all current data with the backup", enabled = !state.busy) {
                 importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
             }
+
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Auto backup", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "Once a day; keeps the newest ${AutoBackupFiles.KEEP} files",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = autoBackup.enabled,
+                    onCheckedChange = { on ->
+                        if (on && autoBackup.folderUri == null) {
+                            enableAfterPick = true
+                            folderLauncher.launch(null)
+                        } else {
+                            viewModel.setAutoBackup(on)
+                        }
+                    },
+                )
+            }
+            SettingRow("Choose folder", autoBackup.folderUri?.let(viewModel::folderLabel) ?: "Not chosen") {
+                folderLauncher.launch(null)
+            }
+            SettingRow("Last backup", autoBackup.status.lastSuccessAt?.let(::formatDateTime) ?: "Never")
+            autoBackup.status.lastError?.let { error ->
+                Text(
+                    "Last attempt failed: $error",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+            SettingRow(
+                "Back up now",
+                if (autoBackup.folderUri == null) "Choose a folder first" else "Save a backup to the chosen folder",
+                enabled = !state.busy && autoBackup.folderUri != null,
+            ) { viewModel.backUpNow() }
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             // Tap the version 5 times: hidden notification debug screen.

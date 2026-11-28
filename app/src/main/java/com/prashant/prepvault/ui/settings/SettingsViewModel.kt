@@ -53,6 +53,32 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    // ---- Auto backup ----
+
+    val autoBackup = container.autoBackup.settings
+
+    init {
+        container.autoBackup.checkAccess()
+    }
+
+    fun folderLabel(uri: String): String = container.autoBackup.folderLabel(uri)
+
+    fun setAutoBackup(enabled: Boolean) = container.autoBackup.setEnabled(enabled)
+
+    /** [thenEnable] = the folder picker was opened by turning the switch on. */
+    fun setBackupFolder(tree: Uri, thenEnable: Boolean) {
+        try {
+            container.autoBackup.setFolder(tree)
+            if (thenEnable) container.autoBackup.setEnabled(true)
+        } catch (e: SecurityException) {
+            _state.update { it.copy(message = "That folder can't be used. Pick another one.") }
+        }
+    }
+
+    fun backUpNow() = run("Backup") {
+        container.autoBackup.run(notifyOnFailure = false) ?: "Backup saved"
+    }
+
     // Reminder writes run on the app scope so they finish even if Settings closes.
 
     fun saveReminder(reminder: Reminder) {

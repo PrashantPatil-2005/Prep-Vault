@@ -90,6 +90,7 @@ private fun NavDestination.tab(): Tab? = Tab.entries.firstOrNull { tab -> tab.ro
 
 private fun DeepLink.toRoute(): Any? = when (destination) {
     DeepLink.HOME -> HomeRoute
+    DeepLink.SETTINGS -> SettingsRoute
     DeepLink.TOPIC -> if (id != 0L) TopicRoute(id) else LibraryRoute
     DeepLink.SUBJECT -> SubjectRoute(id)
     DeepLink.APPLICATION -> ApplicationRoute(id)

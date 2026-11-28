@@ -23,6 +23,7 @@ data class DeepLink(val destination: String, val id: Long = 0) {
         /** id = application id: opens the application detail. */
         const val APPLICATION = "application"
         const val DSA_DUE = "dsa_due"
+        const val SETTINGS = "settings"
         /** id = application id. */
         const val REVISE_APPLICATION = "revise_application"
 
@@ -48,6 +49,9 @@ object NotificationHelper {
     const val CHANNEL_DSA = "dsa_reminder"
     const val CHANNEL_INTERVIEW = "interview_alerts"
     const val CHANNEL_CUSTOM = "custom_reminders"
+    const val CHANNEL_BACKUP = "backup_status"
+    /** Reminders use 100+, round alerts 1000+. */
+    const val ID_BACKUP = 3
 
     /** One notification slot per reminder. */
     fun reminderNotificationId(reminderId: Long): Int = (100 + reminderId).toInt()
@@ -71,6 +75,9 @@ object NotificationHelper {
                 },
                 NotificationChannel(CHANNEL_CUSTOM, "Custom reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
                     description = "Reminders you create in Settings"
+                },
+                NotificationChannel(CHANNEL_BACKUP, "Backup problems", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = "Posted once when auto backup can't write"
                 },
             )
         )
