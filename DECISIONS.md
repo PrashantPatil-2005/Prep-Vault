@@ -9,6 +9,7 @@ Choices not covered by CLAUDE.md. Simplest option picked each time.
 - Template notes for Projects/Research are pre-filled in the form only. If the user clears
   them, the topic is saved without notes (the repository no longer re-inserts the template).
 - Confidence slider saves when the finger is lifted, not on every tick.
+  (Reversed: see "Confidence saves only on Save" below.)
 - Detail screens (subject, topic, forms) keep the bottom bar visible; the owning tab stays highlighted.
 
 ## Step 4 - Interviews (superseded by "Multi-round interview process" below)
@@ -139,14 +140,8 @@ Replaces the step 4 interview decisions above: one Application per company with 
 
 ## DSA problem confidence (Room v4, app 1.3)
 - Default 3, for existing rows (ALTER TABLE ... DEFAULT 3), new problems and v1-v3 backups.
-- Queue order for problems: lowest confidence, then earliest due date (unscheduled last), then least
-  recently reviewed, then id. It applies to "Everything due", DSA subject/application sessions and the
-  DSA Due tab. This differs from topics (due first): in a subject or application session a weak problem
-  that is not due yet comes before a strong one that is due.
-- Ordering lives in Kotlin (ProblemRules.revisionOrder), not SQL, so it can be unit-tested.
-- The slider is on the add/edit sheet (the app has no separate problem detail screen). For an existing
-  problem it saves on release, so Cancel does not undo a slider change. For a new problem it is saved
-  with Save.
+- Queue order for problems: see "Problem queue: due first" below.
+- The slider is on the add/edit sheet (the app has no separate problem detail screen).
 - A new problem's starting confidence is whatever the add sheet's slider shows (3 unless moved).
 - Backup values outside 1..5 are clamped rather than rejecting the whole file.
 - The migration unit test checks the SQL and exported schema only. Executing it needs either a device
@@ -175,3 +170,21 @@ Replaces the step 4 interview decisions above: one Application per company with 
   Export now reads all tables in one transaction.
 - Folder, switch and last-backup status are device settings and are not inside the backup file.
 - Auto backup ships in the same 1.3 version as problem confidence (no separate version bump).
+
+## Confidence saves only on Save (reverses save-on-release)
+- Why reversed: with save-on-release, Cancel did not cancel. A dialog or sheet with Cancel and Save
+  should write nothing until Save.
+- Problem sheet: the slider edits local state; Save writes it with the other fields. Cancel, back and
+  swipe-down write nothing. The separate confidence-only database write was removed.
+- Topics: the topic screen has no Save button, so Save / Cancel appear under the slider while there is
+  an unsaved change. Leaving the screen discards it; after switching tabs and coming back an unsaved
+  change may still be shown (with Save), but nothing is written. Status chips still apply at once.
+- The rule lives in data/ConfidenceDraft (unit-tested).
+- Got it / Shaky on revise cards still change confidence immediately.
+
+## Problem queue: due first (reverses lowest-confidence-first)
+- Why reversed: weak problems that were not due pushed due ones back, which defeats spaced revision.
+- Order: due (today or overdue) before not due; inside each group lowest confidence, then earliest
+  due date (unscheduled last); ties on both go to least recently reviewed, then id.
+- One entry point, ProblemRules.queue(), used by "Everything due", DSA subject and application
+  sessions and the DSA Due tab. Topics keep their SQL due-first order.
