@@ -39,7 +39,7 @@ Choices not covered by CLAUDE.md. Simplest option picked each time.
 - The session hides the bottom bar (full screen). Close returns to where it was opened from.
 - Problem cards show an "Open problem" button for the problem link; topic cards show "Open in Drive".
 
-## Step 7 - Notifications
+## Step 7 - Notifications (daily/DSA scheduling superseded by "Custom reminders" below)
 - Daily one-liner and DSA reminder use 24 h PeriodicWork with an initial delay to the chosen time
   (no exact alarms, no extra permission). WorkManager may run them a little late under Doze, and
   they can drift slowly; changing a time in Settings re-aligns them.
@@ -107,3 +107,29 @@ Replaces the step 4 interview decisions above: one Application per company with 
 - Backup v2 = {version 2, exportedAt, subjects, topics, problems, applications, rounds,
   applicationFocus}. v1 files are read with the old shape and converted with the migration mapping
   (createdAt = the backup's exportedAt).
+
+## Custom reminders (Room v3, app 1.2)
+- Reminders may arrive a few minutes late: plain WorkManager one-time work, no exact alarms and no
+  extra permissions. Android batches background work under Doze.
+- Next occurrence is always strictly after "now": a time that already passed today (or exactly now)
+  moves to the next allowed day. Days before startDate are never used. ONCE in the past = no run.
+- EVERY_N_DAYS: N is 1..365. N = 1 is shown as "Every day". Start date defaults to the day the
+  reminder is created and can be changed.
+- A WEEKDAYS reminder with no day picked can't be saved. All 7 days is shown as "Every day".
+- Chaining: the worker enqueues its next run with APPEND_OR_REPLACE (REPLACE would cancel the running
+  worker itself). If a run is very late, missed occurrences are skipped, not posted twice.
+- Built-in reminders: title and link fixed (content is dynamic); time, repeat and on/off editable;
+  can't be deleted. The DSA built-in is titled "DSA revision".
+- Old NotifyPrefs times are copied into the built-ins once, only if they were ever customised; the
+  legacy keys are then removed. Guarded by NotifyPrefs.remindersVersion = 3, which also cancels the
+  retired periodic "daily_one_liner" / "dsa_reminder" work.
+- Custom reminder with a deleted link target: the notification falls back to "PrepVault reminder"
+  and opens Home.
+- Notification ids: 100 + reminder id. Custom reminders use a new "Custom reminders" channel;
+  built-ins keep the daily and DSA channels.
+- Backup v3 adds `reminders`. Importing v1/v2 keeps the current reminders (those formats have none);
+  importing v3 replaces them. Missing built-ins are re-created after any import.
+- Debug screen lists one "fire in 1 min" button per reminder; debug runs never reschedule.
+- JUnit 4 added as testImplementation only (not shipped). BackupCodec split out of BackupManager so
+  v1/v2/v3 decoding is unit-tested too.
+- versionCode 3 / versionName 1.2.
