@@ -32,8 +32,9 @@ android {
         minSdk = 26
         targetSdk = 37
         // 2 / 1.1: applications with rounds (Room v2). 3 / 1.2: custom reminders (Room v3).
-        versionCode = 3
-        versionName = "1.2"
+        // 4 / 1.3: DSA problem confidence (Room v4).
+        versionCode = 4
+        versionName = "1.3"
     }
 
     signingConfigs {
