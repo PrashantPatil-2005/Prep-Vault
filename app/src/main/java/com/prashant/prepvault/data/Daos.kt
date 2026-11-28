@@ -148,10 +148,6 @@ interface ProblemDao {
     @Query("SELECT COUNT(*) FROM problems WHERE nextReview IS NOT NULL AND nextReview < :cutoff")
     suspend fun dueCount(cutoff: Long): Int
 
-    /** Used by the confidence slider: writes only that column. */
-    @Query("UPDATE problems SET confidence = :confidence WHERE id = :id")
-    suspend fun setConfidence(id: Long, confidence: Int)
-
     @Query("SELECT * FROM problems")
     suspend fun all(): List<Problem>
 

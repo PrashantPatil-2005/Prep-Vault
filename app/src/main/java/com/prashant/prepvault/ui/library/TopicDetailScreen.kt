@@ -24,16 +24,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.prashant.prepvault.data.ConfidenceDraft
 import com.prashant.prepvault.data.Spaced
 import com.prashant.prepvault.data.TopicStatus
 import com.prashant.prepvault.ui.components.BackButton
@@ -115,7 +119,7 @@ fun TopicDetailScreen(topicId: Long, onBack: () -> Unit, onEdit: (subjectId: Lon
                 }
             }
 
-            ConfidenceSlider(topic.confidence, onChange = viewModel::setConfidence)
+            ConfidenceEditor(topic.confidence, onSave = viewModel::saveConfidence)
 
             if (topic.shortNotes.isNotBlank()) {
                 SectionLabel("Short notes")
@@ -143,5 +147,24 @@ fun TopicDetailScreen(topicId: Long, onBack: () -> Unit, onEdit: (subjectId: Lon
             onConfirm = { viewModel.delete(onBack) },
             onDismiss = { confirmDelete = false },
         )
+    }
+}
+
+/** Slider with its own Save / Cancel, shown only while there is an unsaved change. */
+@Composable
+private fun ConfidenceEditor(stored: Int, onSave: (Int) -> Unit) {
+    var pending by rememberSaveable { mutableStateOf<Int?>(null) }
+    val draft = ConfidenceDraft(stored, pending)
+    // Once the saved value arrives, forget the draft so later changes aren't mistaken for edits.
+    LaunchedEffect(stored) { if (pending == stored) pending = null }
+
+    Column {
+        ConfidenceSlider(draft.shown) { pending = draft.moved(it).pending }
+        if (draft.hasChange) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { pending = draft.cancelled().pending }) { Text("Cancel") }
+                Button(onClick = { draft.save(onSave) }) { Text("Save") }
+            }
+        }
     }
 }

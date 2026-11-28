@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.prashant.prepvault.data.ConfidenceDraft
 import com.prashant.prepvault.data.Difficulty
 import com.prashant.prepvault.data.Problem
 import com.prashant.prepvault.ui.components.ConfidenceSlider
@@ -52,7 +53,7 @@ fun difficultyLabel(d: Int): String = when (d) {
 
 /**
  * Add (problem = null) or edit a problem in a bottom sheet. Only title is required.
- * For an existing problem the confidence slider saves on release ([onConfidence]), like topics.
+ * Nothing, confidence included, is written until Save; Cancel, back and swipe-down discard.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,7 +62,6 @@ fun ProblemSheet(
     patternOptions: List<String>,
     onSave: (Problem) -> Unit,
     onDelete: (Problem) -> Unit,
-    onConfidence: (Problem, Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val base = problem ?: Problem(title = "", solved = true)
@@ -72,7 +72,8 @@ fun ProblemSheet(
     var difficulty by rememberSaveable { mutableIntStateOf(base.difficulty) }
     var insight by rememberSaveable { mutableStateOf(base.insight) }
     var solved by rememberSaveable { mutableStateOf(base.solved) }
-    var confidence by rememberSaveable { mutableIntStateOf(base.confidence) }
+    var pendingConfidence by rememberSaveable { mutableStateOf<Int?>(null) }
+    val confidence = ConfidenceDraft(base.confidence, pendingConfidence)
     var patternMenu by rememberSaveable { mutableStateOf(false) }
 
     val sheetState = rememberExpandedSheetState()
@@ -139,10 +140,7 @@ fun ProblemSheet(
                     FilterChip(selected = difficulty == d, onClick = { difficulty = d }, label = { Text(difficultyLabel(d)) })
                 }
             }
-            ConfidenceSlider(confidence) { value ->
-                confidence = value
-                if (problem != null) onConfidence(problem, value)
-            }
+            ConfidenceSlider(confidence.shown) { pendingConfidence = confidence.moved(it).pending }
             OutlinedTextField(
                 value = insight,
                 onValueChange = { insight = it },
@@ -176,7 +174,7 @@ fun ProblemSheet(
                                 difficulty = difficulty,
                                 insight = insight.trim(),
                                 solved = solved,
-                                confidence = confidence,
+                                confidence = confidence.shown,
                             )
                         )
                         onDismiss()

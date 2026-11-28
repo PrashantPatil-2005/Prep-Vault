@@ -59,10 +59,6 @@ class DsaViewModel(private val repository: Repository) : ViewModel() {
         }
     }
 
-    fun setConfidence(problem: Problem, confidence: Int) {
-        viewModelScope.launch { repository.setProblemConfidence(problem.id, confidence) }
-    }
-
     fun delete(problem: Problem) {
         viewModelScope.launch { repository.deleteProblem(problem) }
     }

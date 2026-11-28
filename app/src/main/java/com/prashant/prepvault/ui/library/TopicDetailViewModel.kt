@@ -29,7 +29,8 @@ class TopicDetailViewModel(private val repository: Repository, topicId: Long) : 
             TopicDetailUiState(loading = false, topic = topic, subject = subj)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TopicDetailUiState())
 
-    fun setConfidence(value: Int) {
+    /** Called only by the Save button under the slider. */
+    fun saveConfidence(value: Int) {
         val t = uiState.value.topic ?: return
         if (t.confidence == value) return
         viewModelScope.launch { repository.updateTopic(t.copy(confidence = value)) }

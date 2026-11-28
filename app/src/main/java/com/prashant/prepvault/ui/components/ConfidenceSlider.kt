@@ -10,26 +10,28 @@ import com.prashant.prepvault.data.Spaced
 import kotlin.math.roundToInt
 
 /**
- * 1..5 confidence slider shared by topics and DSA problems. The label follows the thumb;
- * [onChange] is called only when the finger is lifted.
+ * 1..5 confidence slider shared by topics and DSA problems. It never saves anything:
+ * [onValueChange] updates the caller's draft, and the caller writes it when Save is tapped.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ConfidenceSlider(confidence: Int, onChange: (Int) -> Unit) {
+fun ConfidenceSlider(value: Int, onValueChange: (Int) -> Unit) {
     // SliderState-based Slider (Material 3 1.5): the state holds value, steps and range.
     val state = rememberSliderState(
-        confidence.toFloat(),
+        value.toFloat(),
         Spaced.MAX_CONFIDENCE - Spaced.MIN_CONFIDENCE - 1,
         Spaced.MIN_CONFIDENCE.toFloat()..Spaced.MAX_CONFIDENCE.toFloat(),
     )
-    // Keep in sync when confidence changes elsewhere (e.g. a revise session).
-    LaunchedEffect(confidence) { state.value = confidence.toFloat() }
+    // Follow the caller (Cancel, or confidence changed by a revise session).
+    LaunchedEffect(value) { if (state.value.roundToInt() != value) state.value = value.toFloat() }
     Column {
         SectionLabel("Confidence: ${state.value.roundToInt()}/5")
         Slider(
             state,
-            onValueChange = { state.value = it },
-            onValueChangeFinished = { onChange(state.value.roundToInt()) },
+            onValueChange = {
+                state.value = it
+                onValueChange(it.roundToInt())
+            },
         )
     }
 }

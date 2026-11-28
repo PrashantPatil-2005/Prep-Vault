@@ -70,9 +70,6 @@ class Repository(db: AppDatabase) {
     suspend fun updateProblem(problem: Problem) = problems.update(problem)
     suspend fun deleteProblem(problem: Problem) = problems.delete(problem)
 
-    suspend fun setProblemConfidence(id: Long, confidence: Int) =
-        problems.setConfidence(id, confidence.coerceIn(Spaced.MIN_CONFIDENCE, Spaced.MAX_CONFIDENCE))
-
     suspend fun reviewProblem(problem: Problem, gotIt: Boolean) =
         problems.update(ProblemRules.reviewed(problem, gotIt))
 

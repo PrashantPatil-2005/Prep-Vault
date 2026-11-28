@@ -100,7 +100,6 @@ fun DsaScreen(initialTab: Int = DsaTab.ALL) {
             patternOptions = state.patternOptions,
             onSave = viewModel::save,
             onDelete = viewModel::delete,
-            onConfidence = viewModel::setConfidence,
             onDismiss = { sheetOpen = false },
         )
     }
