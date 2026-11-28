@@ -25,8 +25,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,6 +42,7 @@ import com.prashant.prepvault.data.Difficulty
 import com.prashant.prepvault.data.Problem
 import com.prashant.prepvault.ui.components.ConfidenceSlider
 import com.prashant.prepvault.ui.components.SectionLabel
+import com.prashant.prepvault.ui.components.rememberExpandedSheetState
 
 fun difficultyLabel(d: Int): String = when (d) {
     Difficulty.EASY -> "Easy"
@@ -76,8 +75,7 @@ fun ProblemSheet(
     var confidence by rememberSaveable { mutableIntStateOf(base.confidence) }
     var patternMenu by rememberSaveable { mutableStateOf(false) }
 
-    // Open fully expanded: start Hidden (per the 1.5 API) and skip the half-height state.
-    val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.PartiallyExpanded))
+    val sheetState = rememberExpandedSheetState()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             Modifier

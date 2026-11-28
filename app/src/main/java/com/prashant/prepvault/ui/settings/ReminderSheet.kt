@@ -23,11 +23,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -49,6 +47,7 @@ import com.prashant.prepvault.ui.components.DatePickerOnlyDialog
 import com.prashant.prepvault.ui.components.SectionLabel
 import com.prashant.prepvault.ui.components.TimePickerOnlyDialog
 import com.prashant.prepvault.ui.components.formatDate
+import com.prashant.prepvault.ui.components.rememberExpandedSheetState
 import java.time.DayOfWeek
 
 private fun repeatLabel(t: Int) = when (t) {
@@ -99,7 +98,7 @@ fun ReminderSheet(
         (repeat != RepeatType.EVERY_N_DAYS || n in 1..365) &&
         (linkType == LinkType.NONE || linkId != 0L)
 
-    val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.PartiallyExpanded))
+    val sheetState = rememberExpandedSheetState()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             Modifier.imePadding().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),

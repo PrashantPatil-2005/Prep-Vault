@@ -24,10 +24,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -45,6 +43,7 @@ import com.prashant.prepvault.data.RoundStatus
 import com.prashant.prepvault.ui.components.ConfirmDialog
 import com.prashant.prepvault.ui.components.DateTimePickerDialog
 import com.prashant.prepvault.ui.components.SectionLabel
+import com.prashant.prepvault.ui.components.rememberExpandedSheetState
 import com.prashant.prepvault.ui.components.formatDateTime
 import com.prashant.prepvault.ui.components.roundStatusLabel
 
@@ -72,7 +71,7 @@ fun RoundSheet(
     var picking by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
 
-    val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.PartiallyExpanded))
+    val sheetState = rememberExpandedSheetState()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             Modifier.imePadding().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
