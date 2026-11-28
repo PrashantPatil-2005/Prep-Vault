@@ -1,6 +1,7 @@
 package com.prashant.prepvault.backup
 
 import com.prashant.prepvault.data.ApplicationStatus
+import com.prashant.prepvault.data.Problem
 import com.prashant.prepvault.data.Reminder
 import com.prashant.prepvault.data.ReminderKind
 import com.prashant.prepvault.data.RepeatType
@@ -72,6 +73,70 @@ class BackupCodecTest {
         val b = BackupCodec.decode(BackupCodec.encode(original))
         assertTrue(b.hasReminders)
         assertEquals(original.reminders, b.reminders)
+    }
+
+    private val oldProblem = """{"id":1,"title":"Two Sum","link":"","platform":"LeetCode","pattern":"","difficulty":0,
+        "insight":"hash map","solved":true,"stage":2,"nextReview":500,"lastReviewed":400}"""
+
+    private fun assertOldProblemKeptWithDefault(b: Backup) {
+        val p = b.problems.single()
+        assertEquals(3, p.confidence)
+        assertEquals("hash map", p.insight)
+        assertEquals(2, p.stage)
+        assertEquals(500L, p.nextReview)
+    }
+
+    @Test fun v1_problemsGetDefaultConfidence() = assertOldProblemKeptWithDefault(
+        BackupCodec.decode(
+            """{"version":1,"exportedAt":1,"subjects":$subjects,"topics":[],"problems":[$oldProblem],
+                "interviews":[],"interviewFocus":[]}""",
+        ),
+    )
+
+    @Test fun v2_problemsGetDefaultConfidence() = assertOldProblemKeptWithDefault(
+        BackupCodec.decode(
+            """{"version":2,"exportedAt":1,"subjects":$subjects,"topics":[],"problems":[$oldProblem],
+                "applications":[],"rounds":[],"applicationFocus":[]}""",
+        ),
+    )
+
+    @Test fun v3_readsRemindersAndDefaultsConfidence() {
+        val b = BackupCodec.decode(
+            """{"version":3,"exportedAt":1,"subjects":$subjects,"topics":[],"problems":[$oldProblem],
+                "applications":[],"rounds":[],"applicationFocus":[],
+                "reminders":[{"id":1,"title":"r","startDate":0}]}""",
+        )
+        assertTrue(b.hasReminders)
+        assertEquals(1, b.reminders.size)
+        assertOldProblemKeptWithDefault(b)
+    }
+
+    @Test fun v4_roundTripKeepsConfidence() {
+        val original = Backup(
+            exportedAt = 1,
+            subjects = listOf(Subject(1, "DSA")),
+            topics = emptyList(),
+            problems = listOf(Problem(id = 1, title = "a", confidence = 1), Problem(id = 2, title = "b", confidence = 5)),
+            applications = emptyList(), rounds = emptyList(), applicationFocus = emptyList(),
+        )
+        val text = BackupCodec.encode(original)
+        val b = BackupCodec.decode(text)
+        assertEquals(4, b.version)
+        assertEquals(original.problems, b.problems)
+    }
+
+    @Test fun outOfRangeConfidence_isClamped() {
+        val b = BackupCodec.decode(
+            """{"version":4,"exportedAt":1,"subjects":$subjects,"topics":[],
+                "problems":[{"id":1,"title":"a","confidence":0},{"id":2,"title":"b","confidence":42}],
+                "applications":[],"rounds":[],"applicationFocus":[]}""",
+        )
+        assertEquals(listOf(1, 5), b.problems.map { it.confidence })
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun nextVersion_isRejected() {
+        BackupCodec.decode("""{"version":5,"exportedAt":1}""")
     }
 
     @Test(expected = IllegalArgumentException::class)

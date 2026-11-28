@@ -138,34 +138,19 @@ interface ProblemDao {
     @Query("SELECT * FROM problems WHERE id = :id")
     suspend fun get(id: Long): Problem?
 
-    @Query(
-        """
-        SELECT * FROM problems
-        WHERE nextReview IS NOT NULL AND nextReview < :cutoff
-        ORDER BY lastReviewed ASC
-        """
-    )
+    // Revision ordering for problems is ProblemRules.revisionOrder, applied by the Repository.
+    @Query("SELECT * FROM problems WHERE nextReview IS NOT NULL AND nextReview < :cutoff")
     fun observeDue(cutoff: Long): Flow<List<Problem>>
 
-    @Query(
-        """
-        SELECT * FROM problems
-        WHERE nextReview IS NOT NULL AND nextReview < :cutoff
-        ORDER BY lastReviewed ASC
-        """
-    )
+    @Query("SELECT * FROM problems WHERE nextReview IS NOT NULL AND nextReview < :cutoff")
     suspend fun due(cutoff: Long): List<Problem>
 
     @Query("SELECT COUNT(*) FROM problems WHERE nextReview IS NOT NULL AND nextReview < :cutoff")
     suspend fun dueCount(cutoff: Long): Int
 
-    @Query(
-        """
-        SELECT * FROM problems
-        ORDER BY (nextReview IS NOT NULL AND nextReview < :cutoff) DESC, lastReviewed ASC
-        """
-    )
-    suspend fun allRevisionOrder(cutoff: Long): List<Problem>
+    /** Used by the confidence slider: writes only that column. */
+    @Query("UPDATE problems SET confidence = :confidence WHERE id = :id")
+    suspend fun setConfidence(id: Long, confidence: Int)
 
     @Query("SELECT * FROM problems")
     suspend fun all(): List<Problem>

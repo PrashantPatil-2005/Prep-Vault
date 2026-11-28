@@ -1,5 +1,6 @@
 package com.prashant.prepvault.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -75,6 +76,8 @@ data class Problem(
     val stage: Int = 0,
     val nextReview: Long? = null,
     val lastReviewed: Long? = null,
+    /** 1..5, same scale as topics. Column added in v4; the default covers old rows and old backups. */
+    @ColumnInfo(defaultValue = "3") val confidence: Int = Spaced.DEFAULT_CONFIDENCE,
 )
 
 // ---- Interview process: one Application per company, with ordered Rounds ----

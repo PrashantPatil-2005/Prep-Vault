@@ -12,6 +12,7 @@ import com.prashant.prepvault.data.LegacyInterviewMapping
 import com.prashant.prepvault.data.Problem
 import com.prashant.prepvault.data.Reminder
 import com.prashant.prepvault.data.Round
+import com.prashant.prepvault.data.Spaced
 import com.prashant.prepvault.data.Subject
 import com.prashant.prepvault.data.Topic
 import kotlinx.coroutines.Dispatchers
@@ -23,9 +24,10 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * Current backup format (v3): applications with rounds, plus reminders.
- * v2 files decode into this class too (no `reminders` key -> empty list); [version] keeps the
- * file's own version so import knows whether reminders were included.
+ * Current backup format (v4): applications with rounds, reminders, and problem confidence.
+ * v2 and v3 files decode into this class too: missing `reminders` -> empty list, missing
+ * problem `confidence` -> 3. [version] keeps the file's own version so import knows whether
+ * reminders were included.
  */
 @Serializable
 data class Backup(
@@ -90,7 +92,7 @@ object BackupCodec {
 
     fun encode(backup: Backup): String = json.encodeToString(Backup.serializer(), backup)
 
-    /** Parses v1, v2 or v3 JSON into the current format. */
+    /** Parses v1 to v4 JSON into the current format. Out-of-range confidence is clamped to 1..5. */
     fun decode(text: String): Backup {
         val version = try {
             json.parseToJsonElement(text).jsonObject["version"]?.jsonPrimitive?.int ?: 1
@@ -98,12 +100,17 @@ object BackupCodec {
             throw IllegalArgumentException("Not a PrepVault backup file", e)
         }
         require(version <= BackupManager.VERSION) { "Backup is from a newer app version" }
-        return try {
+        val backup = try {
             if (version == 1) json.decodeFromString(BackupV1.serializer(), text).toCurrent()
             else json.decodeFromString(Backup.serializer(), text)
         } catch (e: Exception) {
             throw IllegalArgumentException("Not a PrepVault backup file", e)
         }
+        return backup.copy(
+            problems = backup.problems.map {
+                it.copy(confidence = it.confidence.coerceIn(Spaced.MIN_CONFIDENCE, Spaced.MAX_CONFIDENCE))
+            },
+        )
     }
 }
 
@@ -158,7 +165,7 @@ class BackupManager(private val context: Context, private val db: AppDatabase) {
     }
 
     companion object {
-        const val VERSION = 3
+        const val VERSION = 4
     }
 }
 

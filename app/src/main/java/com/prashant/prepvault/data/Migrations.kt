@@ -67,6 +67,17 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
+/** v3 -> v4: DSA problems get a confidence column; existing rows take the default (3). */
+object ProblemConfidenceMigration {
+    const val ADD_COLUMN = "ALTER TABLE `problems` ADD COLUMN `confidence` INTEGER NOT NULL DEFAULT 3"
+}
+
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(ProblemConfidenceMigration.ADD_COLUMN)
+    }
+}
+
 object BuiltInReminders {
     const val CREATE_TABLE =
         "CREATE TABLE IF NOT EXISTS `reminders` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +

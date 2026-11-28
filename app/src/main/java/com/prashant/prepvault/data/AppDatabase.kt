@@ -13,8 +13,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         Reminder::class,
     ],
     // v2: interviews -> applications with rounds (MIGRATION_1_2).
-    // v3: reminders table with the two built-in reminders (MIGRATION_2_3). Both in Migrations.kt.
-    version = 3,
+    // v3: reminders table with the two built-in reminders (MIGRATION_2_3).
+    // v4: problems.confidence (MIGRATION_3_4). All in Migrations.kt.
+    version = 4,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -44,7 +45,7 @@ abstract class AppDatabase : RoomDatabase() {
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, DB_NAME)
                 .addCallback(SeedCallback)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
     }
 

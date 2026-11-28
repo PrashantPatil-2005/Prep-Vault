@@ -2,6 +2,7 @@ package com.prashant.prepvault.data
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 
 /** Single entry point for ViewModels. Thin wrapper over the DAOs plus spaced-revision logic. */
 class Repository(db: AppDatabase) {
@@ -58,7 +59,8 @@ class Repository(db: AppDatabase) {
 
     // ---- Problems ----
     fun observeProblems(): Flow<List<Problem>> = problems.observeAll()
-    fun observeDueProblems(): Flow<List<Problem>> = problems.observeDue(Spaced.dueCutoff())
+    fun observeDueProblems(): Flow<List<Problem>> =
+        problems.observeDue(Spaced.dueCutoff()).map { it.sortedWith(ProblemRules.revisionOrder) }
     suspend fun dueProblemCount(): Int = problems.dueCount(Spaced.dueCutoff())
     suspend fun getProblem(id: Long): Problem? = problems.get(id)
 
@@ -68,15 +70,11 @@ class Repository(db: AppDatabase) {
     suspend fun updateProblem(problem: Problem) = problems.update(problem)
     suspend fun deleteProblem(problem: Problem) = problems.delete(problem)
 
-    /** Problems have no confidence field, so only stage and dates change. */
-    suspend fun reviewProblem(problem: Problem, gotIt: Boolean) {
-        val r = if (gotIt) {
-            Spaced.gotIt(problem.stage, Spaced.DEFAULT_CONFIDENCE)
-        } else {
-            Spaced.shaky(Spaced.DEFAULT_CONFIDENCE)
-        }
-        problems.update(problem.copy(stage = r.stage, nextReview = r.nextReview, lastReviewed = r.lastReviewed))
-    }
+    suspend fun setProblemConfidence(id: Long, confidence: Int) =
+        problems.setConfidence(id, confidence.coerceIn(Spaced.MIN_CONFIDENCE, Spaced.MAX_CONFIDENCE))
+
+    suspend fun reviewProblem(problem: Problem, gotIt: Boolean) =
+        problems.update(ProblemRules.reviewed(problem, gotIt))
 
     // ---- Applications and rounds ----
     // Alerts are not scheduled here (no Context); callers run Reminders.syncApplication after changes.
@@ -187,7 +185,7 @@ class Repository(db: AppDatabase) {
     /** Everything due today: due topics then due problems, each in revision order. */
     suspend fun revisionQueueDue(): Pair<List<Topic>, List<Problem>> {
         val cutoff = Spaced.dueCutoff()
-        return topics.due(cutoff) to problems.due(cutoff)
+        return topics.due(cutoff) to problems.due(cutoff).sortedWith(ProblemRules.revisionOrder)
     }
 
     private suspend fun revisionQueueForSubjects(subjectIds: List<Long>): Pair<List<Topic>, List<Problem>> {
@@ -195,7 +193,11 @@ class Repository(db: AppDatabase) {
         val cutoff = Spaced.dueCutoff()
         val topicList = topics.forSubjectsRevisionOrder(subjectIds, cutoff)
         val dsaId = subjects.getByName("DSA")?.id
-        val problemList = if (dsaId != null && dsaId in subjectIds) problems.allRevisionOrder(cutoff) else emptyList()
+        val problemList = if (dsaId != null && dsaId in subjectIds) {
+            problems.all().sortedWith(ProblemRules.revisionOrder)
+        } else {
+            emptyList()
+        }
         return topicList to problemList
     }
 
