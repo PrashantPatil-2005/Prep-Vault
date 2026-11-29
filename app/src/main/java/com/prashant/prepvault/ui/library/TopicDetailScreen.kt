@@ -49,6 +49,8 @@ import com.prashant.prepvault.ui.components.appViewModel
 import com.prashant.prepvault.ui.components.formatDate
 import com.prashant.prepvault.ui.components.openLink
 import com.prashant.prepvault.ui.components.statusLabel
+import com.prashant.prepvault.ui.theme.Accent
+import com.prashant.prepvault.ui.theme.colors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,16 +90,13 @@ fun TopicDetailScreen(topicId: Long, onBack: () -> Unit, onEdit: (subjectId: Lon
         ) {
             Text(topic.title, style = MaterialTheme.typography.headlineSmall)
 
+            // The one-liner takes its subject's color.
+            val subject = Accent.forId(topic.subjectId).colors
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                colors = CardDefaults.cardColors(containerColor = subject.container, contentColor = subject.onContainer),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(
-                    topic.oneLiner,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.padding(16.dp),
-                )
+                Text(topic.oneLiner, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(16.dp))
             }
 
             if (topic.driveLink.isNotBlank()) {

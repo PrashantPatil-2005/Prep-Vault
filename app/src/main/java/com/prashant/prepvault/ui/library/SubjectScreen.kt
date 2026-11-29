@@ -17,7 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.Badge
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
@@ -45,8 +44,10 @@ import com.prashant.prepvault.data.Topic
 import com.prashant.prepvault.data.TopicStatus
 import com.prashant.prepvault.ui.components.BackButton
 import com.prashant.prepvault.ui.components.EmptyState
+import com.prashant.prepvault.ui.components.Tag
 import com.prashant.prepvault.ui.components.appViewModel
 import com.prashant.prepvault.ui.components.statusLabel
+import com.prashant.prepvault.ui.theme.Accent
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -145,15 +146,13 @@ private fun TopicRow(topic: Topic, onClick: () -> Unit) {
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    "${statusLabel(topic.status)} · confidence ${topic.confidence}/5",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
+                Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Tag(statusLabel(topic.status), Accent.forTopicStatus(topic.status))
+                    Tag("confidence ${topic.confidence}/5", Accent.forConfidence(topic.confidence))
+                }
             }
             if (Spaced.isDue(topic.nextReview)) {
-                Badge(Modifier.padding(start = 8.dp)) { Text("due") }
+                Tag("due", Accent.ORANGE, Modifier.padding(start = 8.dp))
             }
         }
     }

@@ -7,15 +7,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,9 +34,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.prashant.prepvault.data.RoundFlow
 import com.prashant.prepvault.data.RoundStatus
+import com.prashant.prepvault.ui.components.HeroCard
+import com.prashant.prepvault.ui.components.LetterAvatar
 import com.prashant.prepvault.ui.components.SectionLabel
 import com.prashant.prepvault.ui.components.appViewModel
 import com.prashant.prepvault.ui.components.formatCountdown
+import com.prashant.prepvault.ui.theme.Accent
 
 /** Revise tab: pick a source (everything due, an interview, a subject) and Rapid or Deep. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -66,11 +69,8 @@ fun ReviseScreen(onStart: (source: String, id: Long, deep: Boolean) -> Unit, onD
         }
         item {
             val total = state.dueTopics + state.dueProblems
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                modifier = Modifier.fillMaxWidth().clickable { onStart(ReviseSource.DUE, 0, deep) },
-            ) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            HeroCard(onClick = { onStart(ReviseSource.DUE, 0, deep) }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Everything due", style = MaterialTheme.typography.titleLarge)
                         Text(
@@ -95,6 +95,7 @@ fun ReviseScreen(onStart: (source: String, id: Long, deep: Boolean) -> Unit, onD
                 }
                 SourceRow(
                     title = item.application.company,
+                    accent = Accent.forId(item.application.id),
                     subtitle = subtitle,
                     onClick = { onStart(ReviseSource.APPLICATION, item.application.id, deep) },
                 )
@@ -105,6 +106,7 @@ fun ReviseScreen(onStart: (source: String, id: Long, deep: Boolean) -> Unit, onD
             val due = if (subject.dueCount > 0) " · ${subject.dueCount} due" else ""
             SourceRow(
                 title = subject.name,
+                accent = Accent.forId(subject.id),
                 subtitle = "${subject.topicCount} topics$due",
                 onClick = { onStart(ReviseSource.SUBJECT, subject.id, deep) },
             )
@@ -131,9 +133,11 @@ fun ModeToggle(deep: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = 
 }
 
 @Composable
-private fun SourceRow(title: String, subtitle: String, onClick: () -> Unit) {
+private fun SourceRow(title: String, subtitle: String, accent: Accent, onClick: () -> Unit) {
     ElevatedCard(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            LetterAvatar(title, accent)
+            Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

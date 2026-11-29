@@ -14,12 +14,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material3.Badge
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
@@ -40,9 +38,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.prashant.prepvault.data.Problem
 import com.prashant.prepvault.data.Spaced
+import com.prashant.prepvault.ui.components.AccentProgress
 import com.prashant.prepvault.ui.components.EmptyState
+import com.prashant.prepvault.ui.components.Tag
 import com.prashant.prepvault.ui.components.appViewModel
 import com.prashant.prepvault.ui.components.openLink
+import com.prashant.prepvault.ui.theme.Accent
+import com.prashant.prepvault.ui.theme.colors
 
 object DsaTab {
     const val ALL = 0
@@ -142,12 +144,13 @@ private fun PatternList(groups: List<PatternGroup>, onOpen: (Problem) -> Unit, o
                         Text(
                             "${group.solved}/${group.problems.size} solved",
                             style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = Accent.GREEN.colors.color,
                         )
                     }
-                    LinearProgressIndicator(
-                        progress = { group.solved.toFloat() / group.problems.size },
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    AccentProgress(
+                        progress = group.solved.toFloat() / group.problems.size,
+                        accent = Accent.GREEN,
+                        modifier = Modifier.padding(top = 4.dp),
                     )
                 }
             }
@@ -166,17 +169,20 @@ private fun ProblemRow(problem: Problem, onOpen: (Problem) -> Unit, onLink: (Pro
                         Icon(
                             Icons.Filled.CheckCircle,
                             contentDescription = "Solved",
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = Accent.GREEN.colors.color,
                             modifier = Modifier.padding(end = 6.dp),
                         )
                     }
                     Text(problem.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                val meta = listOf(
-                    difficultyLabel(problem.difficulty), problem.pattern, problem.platform,
-                    "confidence ${problem.confidence}/5",
-                ).filter { it.isNotBlank() }.joinToString(" · ")
-                Text(meta, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Tag(difficultyLabel(problem.difficulty), Accent.forDifficulty(problem.difficulty))
+                    Tag("confidence ${problem.confidence}/5", Accent.forConfidence(problem.confidence))
+                }
+                val meta = listOf(problem.pattern, problem.platform).filter { it.isNotBlank() }.joinToString(" · ")
+                if (meta.isNotEmpty()) {
+                    Text(meta, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 if (problem.insight.isNotBlank()) {
                     Text(
                         problem.insight,
@@ -187,7 +193,7 @@ private fun ProblemRow(problem: Problem, onOpen: (Problem) -> Unit, onLink: (Pro
                     )
                 }
             }
-            if (Spaced.isDue(problem.nextReview)) Badge { Text("due") }
+            if (Spaced.isDue(problem.nextReview)) Tag("due", Accent.ORANGE)
             if (problem.link.isNotBlank()) {
                 IconButton(onClick = { onLink(problem) }) {
                     Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Open link")

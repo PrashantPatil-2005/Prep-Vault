@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
@@ -16,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Badge
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -47,6 +48,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.prashant.prepvault.data.SubjectRules
 import com.prashant.prepvault.data.SubjectWithCounts
 import com.prashant.prepvault.ui.components.ConfirmDialog
+import com.prashant.prepvault.ui.components.LetterAvatar
+import com.prashant.prepvault.ui.components.Tag
+import com.prashant.prepvault.ui.theme.Accent
 
 @Composable
 fun LibraryScreen(
@@ -183,6 +187,8 @@ private fun SubjectRow(subject: SubjectWithCounts, onClick: () -> Unit, onRename
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            LetterAvatar(subject.name, Accent.forId(subject.id))
+            Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(subject.name, style = MaterialTheme.typography.titleMedium)
                 Text(
@@ -192,7 +198,7 @@ private fun SubjectRow(subject: SubjectWithCounts, onClick: () -> Unit, onRename
                 )
             }
             if (subject.dueCount > 0) {
-                Badge { Text("${subject.dueCount} due") }
+                Tag("${subject.dueCount} due", Accent.ORANGE)
             }
         }
     }

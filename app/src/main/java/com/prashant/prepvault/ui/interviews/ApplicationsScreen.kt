@@ -5,14 +5,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FloatingActionButton
@@ -44,9 +45,13 @@ import com.prashant.prepvault.data.ApplicationWithRounds
 import com.prashant.prepvault.data.Round
 import com.prashant.prepvault.data.RoundFlow
 import com.prashant.prepvault.ui.components.EmptyState
+import com.prashant.prepvault.ui.components.LetterAvatar
+import com.prashant.prepvault.ui.components.Tag
 import com.prashant.prepvault.ui.components.appViewModel
 import com.prashant.prepvault.ui.components.applicationStatusLabel
 import com.prashant.prepvault.ui.components.roundStateText
+import com.prashant.prepvault.ui.theme.Accent
+import com.prashant.prepvault.ui.theme.colors
 
 /** Interviews tab: one card per application, Active / Closed. */
 @Composable
@@ -114,13 +119,15 @@ private fun ApplicationCard(
     ElevatedCard(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                LetterAvatar(app.company, Accent.forId(app.id))
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(app.company, style = MaterialTheme.typography.titleMedium)
                     if (app.role.isNotBlank()) {
                         Text(app.role, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                AssistChip(onClick = onClick, label = { Text(applicationStatusLabel(app.status)) })
+                Tag(applicationStatusLabel(app.status), Accent.forApplicationStatus(app.status))
             }
             if (item.rounds.isNotEmpty()) {
                 Text(
@@ -133,7 +140,7 @@ private fun ApplicationCard(
                 Text(
                     "${pending.name}: result pending",
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.tertiary,
+                    color = Accent.AMBER.colors.color,
                     modifier = Modifier.padding(top = 4.dp),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

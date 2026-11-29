@@ -32,6 +32,7 @@ import com.prashant.prepvault.data.ProfileRules
 import com.prashant.prepvault.data.ReminderSchedule
 import com.prashant.prepvault.ui.components.BackButton
 import com.prashant.prepvault.ui.components.DatePickerOnlyDialog
+import com.prashant.prepvault.ui.components.HeroCard
 import com.prashant.prepvault.ui.components.formatDate
 
 /**
@@ -61,11 +62,12 @@ fun ProfileScreen(initial: Profile?, onSave: (Profile) -> Unit, onBack: (() -> U
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (initial == null) {
-                Text(
-                    "Tell the app who you are. It stays on this phone; there is no account.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                HeroCard {
+                    Text(
+                        "Tell the app who you are. It stays on this phone; there is no account.",
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
             }
             OutlinedTextField(
                 value = name,

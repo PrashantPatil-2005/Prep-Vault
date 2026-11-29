@@ -24,16 +24,12 @@ import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
@@ -60,9 +56,13 @@ import com.prashant.prepvault.data.Readiness
 import com.prashant.prepvault.data.Round
 import com.prashant.prepvault.data.RoundFlow
 import com.prashant.prepvault.data.RoundStatus
+import com.prashant.prepvault.ui.components.AccentProgress
 import com.prashant.prepvault.ui.components.BackButton
 import com.prashant.prepvault.ui.components.ConfirmDialog
 import com.prashant.prepvault.ui.components.EmptyState
+import com.prashant.prepvault.ui.components.HeroCard
+import com.prashant.prepvault.ui.components.LetterAvatar
+import com.prashant.prepvault.ui.components.Tag
 import com.prashant.prepvault.ui.components.SectionLabel
 import com.prashant.prepvault.ui.components.appViewModel
 import com.prashant.prepvault.ui.components.applicationStatusLabel
@@ -70,6 +70,8 @@ import com.prashant.prepvault.ui.components.formatCountdown
 import com.prashant.prepvault.ui.components.formatDateTime
 import com.prashant.prepvault.ui.components.openLink
 import com.prashant.prepvault.ui.components.roundStateText
+import com.prashant.prepvault.ui.theme.Accent
+import com.prashant.prepvault.ui.theme.colors
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -119,27 +121,22 @@ fun ApplicationDetailScreen(
             Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Column {
-                Text(app.company, style = MaterialTheme.typography.headlineSmall)
-                if (app.role.isNotBlank()) {
-                    Text(app.role, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LetterAvatar(app.company, Accent.forId(app.id))
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(app.company, style = MaterialTheme.typography.headlineSmall)
+                    if (app.role.isNotBlank()) {
+                        Text(app.role, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
 
             if (nextScheduled != null && app.status == ApplicationStatus.IN_PROGRESS) {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(nextScheduled.name, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        Text(
-                            formatCountdown(nextScheduled.dateTime!!, now),
-                            style = MaterialTheme.typography.displaySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                        Text(formatDateTime(nextScheduled.dateTime), color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    }
+                HeroCard {
+                    Text(nextScheduled.name, style = MaterialTheme.typography.labelLarge)
+                    Text(formatCountdown(nextScheduled.dateTime!!, now), style = MaterialTheme.typography.displaySmall)
+                    Text(formatDateTime(nextScheduled.dateTime))
                 }
             }
 
@@ -194,7 +191,7 @@ fun ApplicationDetailScreen(
                 )
             } else {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    state.focus.forEach { AssistChip(onClick = {}, label = { Text(it.name) }) }
+                    state.focus.forEach { Tag(it.name, Accent.forId(it.id)) }
                 }
             }
 
@@ -240,7 +237,13 @@ private fun ReadinessCard(readiness: Readiness) {
                 style = MaterialTheme.typography.titleMedium,
             )
             if (percent != null) {
-                LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
+                // Same bands as confidence: below 50% red, below 75% amber, else green.
+                val accent = when {
+                    percent < 50 -> Accent.RED
+                    percent < 75 -> Accent.AMBER
+                    else -> Accent.GREEN
+                }
+                AccentProgress(percent / 100f, accent)
                 Text(
                     "${readiness.items} item(s) in focus subjects · ${readiness.weak} weak",
                     style = MaterialTheme.typography.bodyMedium,
@@ -261,11 +264,11 @@ private fun ReadinessCard(readiness: Readiness) {
 @Composable
 private fun RoundRow(round: Round, isCurrent: Boolean, now: Long, onClick: () -> Unit, onResult: (Boolean) -> Unit) {
     val pending = round.isResultPending(now)
-    val (icon, tint) = roundIcon(round, pending)
+    val accent = Accent.forRoundStatus(round.status, pending).colors
     ElevatedCard(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(icon, contentDescription = null, tint = tint())
+                Icon(roundIcon(round, pending), contentDescription = null, tint = accent.color)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -276,7 +279,7 @@ private fun RoundRow(round: Round, isCurrent: Boolean, now: Long, onClick: () ->
                     Text(
                         roundStateText(round, now) ?: "Not scheduled",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (pending) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (pending) accent.color else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (round.notes.isNotBlank()) {
                         Text(round.notes, style = MaterialTheme.typography.bodySmall, maxLines = 2)
@@ -294,11 +297,11 @@ private fun RoundRow(round: Round, isCurrent: Boolean, now: Long, onClick: () ->
     }
 }
 
-private fun roundIcon(round: Round, pending: Boolean): Pair<ImageVector, @Composable () -> androidx.compose.ui.graphics.Color> = when {
-    pending -> Icons.Filled.HourglassTop to { MaterialTheme.colorScheme.tertiary }
-    round.status == RoundStatus.CLEARED -> Icons.Filled.CheckCircle to { MaterialTheme.colorScheme.primary }
-    round.status == RoundStatus.NOT_CLEARED -> Icons.Filled.Cancel to { MaterialTheme.colorScheme.error }
-    round.status == RoundStatus.SKIPPED -> Icons.Filled.SkipNext to { MaterialTheme.colorScheme.onSurfaceVariant }
-    round.status == RoundStatus.SCHEDULED -> Icons.Filled.Event to { MaterialTheme.colorScheme.primary }
-    else -> Icons.Filled.RadioButtonUnchecked to { MaterialTheme.colorScheme.onSurfaceVariant }
+private fun roundIcon(round: Round, pending: Boolean): ImageVector = when {
+    pending -> Icons.Filled.HourglassTop
+    round.status == RoundStatus.CLEARED -> Icons.Filled.CheckCircle
+    round.status == RoundStatus.NOT_CLEARED -> Icons.Filled.Cancel
+    round.status == RoundStatus.SKIPPED -> Icons.Filled.SkipNext
+    round.status == RoundStatus.SCHEDULED -> Icons.Filled.Event
+    else -> Icons.Filled.RadioButtonUnchecked
 }

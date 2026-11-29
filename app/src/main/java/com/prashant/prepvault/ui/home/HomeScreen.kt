@@ -17,12 +17,11 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
@@ -42,10 +41,17 @@ import com.prashant.prepvault.data.ProfileRules
 import com.prashant.prepvault.data.RoundWithCompany
 import com.prashant.prepvault.data.SubjectWithCounts
 import com.prashant.prepvault.data.WeakSpots
+import com.prashant.prepvault.ui.components.AccentProgress
+import com.prashant.prepvault.ui.components.HeroCard
 import com.prashant.prepvault.ui.components.SectionLabel
+import com.prashant.prepvault.ui.components.Tag
 import com.prashant.prepvault.ui.components.appViewModel
 import com.prashant.prepvault.ui.components.formatCountdown
 import com.prashant.prepvault.ui.components.formatDateTime
+import com.prashant.prepvault.ui.theme.Accent
+import com.prashant.prepvault.ui.theme.HeroGradient
+import com.prashant.prepvault.ui.theme.OnHero
+import com.prashant.prepvault.ui.theme.colors
 import kotlinx.coroutines.delay
 
 @Composable
@@ -116,7 +122,7 @@ fun HomeScreen(
                     Text(
                         "Result pending: ${pending.company} ${pending.name}",
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.tertiary,
+                        color = Accent.AMBER.colors.color,
                         modifier = Modifier.padding(16.dp),
                     )
                 }
@@ -132,21 +138,27 @@ fun HomeScreen(
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                DueTile("Topics due", state.dueTopics, Modifier.weight(1f), onReviseDue)
-                DueTile("Problems due", state.dueProblems, Modifier.weight(1f), onOpenDsaDue)
+                DueTile("Topics due", state.dueTopics, Accent.INDIGO, Modifier.weight(1f), onReviseDue)
+                DueTile("Problems due", state.dueProblems, Accent.TEAL, Modifier.weight(1f), onOpenDsaDue)
             }
         }
         if (!state.loading) {
             item {
-                Text(
-                    if (state.streakDays == 0 && state.reviewsThisWeek == 0) {
-                        "Revise a card to start a streak."
-                    } else {
-                        "Streak: ${state.streakDays} day(s) · ${state.reviewsThisWeek} review(s) in the last 7 days"
-                    },
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                val streak = Accent.ORANGE.colors
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = streak.container, contentColor = streak.onContainer),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        if (state.streakDays == 0 && state.reviewsThisWeek == 0) {
+                            "Revise a card to start a streak."
+                        } else {
+                            "Streak: ${state.streakDays} day(s) · ${state.reviewsThisWeek} review(s) in the last 7 days"
+                        },
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    )
+                }
             }
         }
         state.oneLiner?.let { line ->
@@ -194,7 +206,11 @@ private fun WeakSpotsCard(
 ) {
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Weak spots (${items.size})", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Weak spots (${items.size})",
+                style = MaterialTheme.typography.titleMedium,
+                color = Accent.RED.colors.color,
+            )
             items.take(5).forEach { item ->
                 Row(
                     Modifier.fillMaxWidth()
@@ -202,10 +218,9 @@ private fun WeakSpotsCard(
                         .padding(vertical = 6.dp),
                 ) {
                     Text(item.title, modifier = Modifier.weight(1f), maxLines = 1)
-                    Text(
+                    Tag(
                         "${if (item.isProblem) "DSA" else "Topic"} · ${item.confidence}/5",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.error,
+                        Accent.forConfidence(item.confidence),
                     )
                 }
             }
@@ -217,41 +232,32 @@ private fun WeakSpotsCard(
 @Composable
 private fun NextRoundCard(round: RoundWithCompany, now: Long, onRevise: () -> Unit, onOpen: () -> Unit) {
     val at = round.dateTime ?: return
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Next round", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
-            Text(
-                "${round.company} · ${round.name}",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-            Text(
-                formatCountdown(at, now),
-                style = MaterialTheme.typography.displaySmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-            Text(formatDateTime(at), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-            Button(onClick = onRevise, modifier = Modifier.padding(top = 8.dp)) {
-                Icon(Icons.Filled.Bolt, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Revise")
-            }
+    HeroCard(onClick = onOpen) {
+        Text("Next round", style = MaterialTheme.typography.labelLarge)
+        Text("${round.company} · ${round.name}", style = MaterialTheme.typography.titleLarge)
+        Text(formatCountdown(at, now), style = MaterialTheme.typography.displaySmall)
+        Text(formatDateTime(at), style = MaterialTheme.typography.bodyMedium)
+        Button(
+            onClick = onRevise,
+            colors = ButtonDefaults.buttonColors(containerColor = OnHero, contentColor = HeroGradient.first()),
+            modifier = Modifier.padding(top = 8.dp),
+        ) {
+            Icon(Icons.Filled.Bolt, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Revise")
         }
     }
 }
 
 @Composable
-private fun DueTile(label: String, count: Int, modifier: Modifier, onClick: () -> Unit) {
-    ElevatedCard(modifier.clickable(onClick = onClick)) {
+private fun DueTile(label: String, count: Int, accent: Accent, modifier: Modifier, onClick: () -> Unit) {
+    val colors = accent.colors
+    Card(
+        colors = CardDefaults.cardColors(containerColor = colors.container, contentColor = colors.onContainer),
+        modifier = modifier.clickable(onClick = onClick),
+    ) {
         Column(Modifier.padding(16.dp)) {
-            Text(
-                count.toString(),
-                style = MaterialTheme.typography.headlineLarge,
-                color = if (count > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Text(count.toString(), style = MaterialTheme.typography.headlineLarge)
             Text(label, style = MaterialTheme.typography.bodyMedium)
         }
     }
@@ -268,9 +274,10 @@ private fun SubjectProgress(subject: SubjectWithCounts, onClick: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        LinearProgressIndicator(
-            progress = { subject.doneCount.toFloat() / subject.topicCount },
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+        AccentProgress(
+            progress = subject.doneCount.toFloat() / subject.topicCount,
+            accent = Accent.forId(subject.id),
+            modifier = Modifier.padding(top = 4.dp),
         )
     }
 }

@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -39,9 +40,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.prashant.prepvault.ui.components.EmptyState
+import com.prashant.prepvault.ui.components.HeroCard
+import com.prashant.prepvault.ui.components.Tag
 import com.prashant.prepvault.ui.components.appViewModel
 import com.prashant.prepvault.ui.components.openLink
 import com.prashant.prepvault.ui.dsa.difficultyLabel
+import com.prashant.prepvault.ui.theme.Accent
+import com.prashant.prepvault.ui.theme.colors
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -147,16 +152,26 @@ private fun CardPage(
             Text(
                 if (answer) "Marked: Got it" else "Marked: Shaky",
                 style = MaterialTheme.typography.titleMedium,
-                color = if (answer) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                color = (if (answer) Accent.GREEN else Accent.RED).colors.color,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
             )
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = { onAnswer(false) }, modifier = Modifier.weight(1f).height(56.dp)) {
+                val shaky = Accent.RED.colors
+                val gotIt = Accent.GREEN.colors
+                Button(
+                    onClick = { onAnswer(false) },
+                    colors = ButtonDefaults.buttonColors(containerColor = shaky.container, contentColor = shaky.onContainer),
+                    modifier = Modifier.weight(1f).height(56.dp),
+                ) {
                     Text("Shaky")
                 }
-                Button(onClick = { onAnswer(true) }, modifier = Modifier.weight(1f).height(56.dp)) {
+                Button(
+                    onClick = { onAnswer(true) },
+                    colors = ButtonDefaults.buttonColors(containerColor = gotIt.container, contentColor = gotIt.onContainer),
+                    modifier = Modifier.weight(1f).height(56.dp),
+                ) {
                     Text("Got it")
                 }
             }
@@ -167,7 +182,7 @@ private fun CardPage(
 @Composable
 private fun TopicContent(card: ReviseCard.TopicCard, deep: Boolean, onLink: (String) -> Unit) {
     val t = card.topic
-    Text(card.subjectName, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    Tag(card.subjectName, Accent.forId(t.subjectId))
     Text(t.title, style = MaterialTheme.typography.headlineSmall)
     Text(t.oneLiner, style = MaterialTheme.typography.titleMedium)
     if (deep) {
@@ -178,11 +193,7 @@ private fun TopicContent(card: ReviseCard.TopicCard, deep: Boolean, onLink: (Str
             color = if (t.shortNotes.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
         )
     }
-    Text(
-        "Confidence ${t.confidence}/5",
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    Tag("Confidence ${t.confidence}/5", Accent.forConfidence(t.confidence))
     if (t.driveLink.isNotBlank()) {
         LinkButton("Open in Drive") { onLink(t.driveLink) }
     }
@@ -191,14 +202,15 @@ private fun TopicContent(card: ReviseCard.TopicCard, deep: Boolean, onLink: (Str
 @Composable
 private fun ProblemContent(card: ReviseCard.ProblemCard, onLink: (String) -> Unit) {
     val p = card.problem
-    Text("DSA · ${p.pattern.ifBlank { "No pattern" }}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    Tag("DSA · ${p.pattern.ifBlank { "No pattern" }}", Accent.TEAL)
     Text(p.title, style = MaterialTheme.typography.headlineSmall)
-    Text(
-        listOf(difficultyLabel(p.difficulty), p.platform, "Confidence ${p.confidence}/5")
-            .filter { it.isNotBlank() }.joinToString(" · "),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Tag(difficultyLabel(p.difficulty), Accent.forDifficulty(p.difficulty))
+        Tag("Confidence ${p.confidence}/5", Accent.forConfidence(p.confidence))
+    }
+    if (p.platform.isNotBlank()) {
+        Text(p.platform, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     Text(
         p.insight.ifBlank { "No insight saved. Recall the approach before opening it." },
         style = MaterialTheme.typography.titleMedium,
@@ -225,8 +237,10 @@ private fun Summary(state: ReviseSessionUiState, onClose: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Session done", style = MaterialTheme.typography.headlineMedium)
-        Text("${state.gotIt} got it · ${state.shaky} shaky · $skipped skipped", style = MaterialTheme.typography.titleMedium)
+        HeroCard {
+            Text("Session done", style = MaterialTheme.typography.headlineMedium)
+            Text("${state.gotIt} got it · ${state.shaky} shaky · $skipped skipped", style = MaterialTheme.typography.titleMedium)
+        }
         Text(
             "Shaky cards come back tomorrow. Got-it cards move to a longer interval.",
             style = MaterialTheme.typography.bodyMedium,
