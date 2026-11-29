@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.prashant.prepvault.AppContainer
 import com.prashant.prepvault.data.Application
+import com.prashant.prepvault.data.Readiness
 import com.prashant.prepvault.data.Round
 import com.prashant.prepvault.data.Subject
 import kotlinx.coroutines.flow.SharingStarted
@@ -17,6 +18,7 @@ data class ApplicationDetailUiState(
     val application: Application? = null,
     val rounds: List<Round> = emptyList(),
     val focus: List<Subject> = emptyList(),
+    val readiness: Readiness? = null,
 )
 
 class ApplicationDetailViewModel(private val container: AppContainer, private val applicationId: Long) : ViewModel() {
@@ -30,6 +32,10 @@ class ApplicationDetailViewModel(private val container: AppContainer, private va
         repository.observeFocusSubjects(applicationId),
     ) { app, rounds, focus ->
         ApplicationDetailUiState(loading = false, application = app, rounds = rounds, focus = focus)
+    }.combine(
+        combine(repository.observeAllTopics(), repository.observeProblems()) { t, p -> t to p },
+    ) { state, (topics, problems) ->
+        state.copy(readiness = if (state.focus.isEmpty()) null else Readiness.of(state.focus, topics, problems))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ApplicationDetailUiState())
 
     /** Overall status set by hand; rounds untouched, alerts follow. */

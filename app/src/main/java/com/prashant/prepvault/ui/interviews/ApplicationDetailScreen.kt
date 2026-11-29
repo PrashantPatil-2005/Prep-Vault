@@ -33,6 +33,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
@@ -55,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.prashant.prepvault.data.ApplicationStatus
+import com.prashant.prepvault.data.Readiness
 import com.prashant.prepvault.data.Round
 import com.prashant.prepvault.data.RoundFlow
 import com.prashant.prepvault.data.RoundStatus
@@ -154,6 +156,8 @@ fun ApplicationDetailScreen(
                 }
             }
 
+            state.readiness?.let { ReadinessCard(it) }
+
             SectionLabel("Rounds")
             state.rounds.forEach { round ->
                 RoundRow(
@@ -223,6 +227,34 @@ fun ApplicationDetailScreen(
             onConfirm = { viewModel.delete(onBack) },
             onDismiss = { confirmDelete = false },
         )
+    }
+}
+
+@Composable
+private fun ReadinessCard(readiness: Readiness) {
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val percent = readiness.percent
+            Text(
+                if (percent == null) "Readiness: nothing to rate yet" else "Readiness: $percent%",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            if (percent != null) {
+                LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
+                Text(
+                    "${readiness.items} item(s) in focus subjects · ${readiness.weak} weak",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (readiness.emptySubjects.isNotEmpty()) {
+                Text(
+                    "Nothing yet for: ${readiness.emptySubjects.joinToString()}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
     }
 }
 
