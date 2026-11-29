@@ -34,8 +34,9 @@ android {
         // 2 / 1.1: applications with rounds (Room v2). 3 / 1.2: custom reminders (Room v3).
         // 4 / 1.3: DSA problem confidence (Room v4).
         // 5 / 1.4: profile, quick add, search, weak spots, streak (Room v5), readiness.
-        versionCode = 5
-        versionName = "1.4"
+        // 6 / 1.5: own colour design.
+        versionCode = 6
+        versionName = "1.5"
     }
 
     signingConfigs {

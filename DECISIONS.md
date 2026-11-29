@@ -212,3 +212,14 @@ Replaces the step 4 interview decisions above: one Application per company with 
   A streak that reached yesterday still shows until today ends.
 - Readiness: average confidence of focus-subject topics (plus problems when DSA is a focus), mapped
   so all 1s = 0% and all 5s = 100%. Topics without any rating change count as 3.
+
+## Colour design (app 1.5)
+- Own palette instead of Android dynamic colour: wallpaper colours made the app dull and different on
+  every phone. Light and dark both follow the system setting.
+- Quiet surfaces, strong colour only where it means something. One gradient card per screen at most
+  (next round, everything due, session summary, welcome).
+- Identity: each subject and application gets one of eight hues by id (kept after a rename).
+- Meaning: red = trouble (confidence 1-2, Hard, Shaky, not cleared, rejected), amber = in between,
+  green = good, orange = due, blue = in progress.
+- Colour is never the only signal: every tag keeps its text. Contrast is unit-tested at WCAG AA 4.5.
+- All in ui/theme (Color, Accent) and ui/components/Colorful. No new dependency.
