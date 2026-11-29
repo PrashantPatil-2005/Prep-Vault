@@ -136,6 +136,19 @@ fun HomeScreen(
                 DueTile("Problems due", state.dueProblems, Modifier.weight(1f), onOpenDsaDue)
             }
         }
+        if (!state.loading) {
+            item {
+                Text(
+                    if (state.streakDays == 0 && state.reviewsThisWeek == 0) {
+                        "Revise a card to start a streak."
+                    } else {
+                        "Streak: ${state.streakDays} day(s) · ${state.reviewsThisWeek} review(s) in the last 7 days"
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
         state.oneLiner?.let { line ->
             item {
                 Card(

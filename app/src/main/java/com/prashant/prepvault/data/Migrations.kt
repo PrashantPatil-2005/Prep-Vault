@@ -78,6 +78,18 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
     }
 }
 
+/** v4 -> v5: study_days table for the study streak. Starts empty. */
+object StudyDaysMigration {
+    const val CREATE_TABLE =
+        "CREATE TABLE IF NOT EXISTS `study_days` (`day` INTEGER NOT NULL, `reviews` INTEGER NOT NULL, PRIMARY KEY(`day`))"
+}
+
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(StudyDaysMigration.CREATE_TABLE)
+    }
+}
+
 object BuiltInReminders {
     const val CREATE_TABLE =
         "CREATE TABLE IF NOT EXISTS `reminders` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +

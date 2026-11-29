@@ -3,6 +3,7 @@ package com.prashant.prepvault.data
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import java.time.LocalDate
 
 /** Single entry point for ViewModels. Thin wrapper over the DAOs plus spaced-revision logic. */
 class Repository(db: AppDatabase) {
@@ -11,6 +12,12 @@ class Repository(db: AppDatabase) {
     private val problems = db.problemDao()
     private val apps = db.applicationDao()
     private val reminders = db.reminderDao()
+    private val study = db.studyDao()
+
+    fun observeStudyDays(): Flow<List<StudyDay>> = study.observeAll()
+
+    /** Every answered card counts toward today's streak entry. */
+    private suspend fun recordReview() = study.addReview(LocalDate.now().toEpochDay())
 
     // ---- Subjects ----
     fun observeSubjects(): Flow<List<Subject>> = subjects.observeAll()
@@ -64,6 +71,7 @@ class Repository(db: AppDatabase) {
                 lastReviewed = r.lastReviewed,
             )
         )
+        recordReview()
     }
 
     suspend fun randomOneLinerTopic(): Topic? =
@@ -86,8 +94,10 @@ class Repository(db: AppDatabase) {
     suspend fun updateProblem(problem: Problem) = problems.update(problem)
     suspend fun deleteProblem(problem: Problem) = problems.delete(problem)
 
-    suspend fun reviewProblem(problem: Problem, gotIt: Boolean) =
+    suspend fun reviewProblem(problem: Problem, gotIt: Boolean) {
         problems.update(ProblemRules.reviewed(problem, gotIt))
+        recordReview()
+    }
 
     // ---- Applications and rounds ----
     // Alerts are not scheduled here (no Context); callers run Reminders.syncApplication after changes.

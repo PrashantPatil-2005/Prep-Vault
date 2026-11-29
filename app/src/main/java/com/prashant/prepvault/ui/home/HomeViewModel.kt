@@ -3,6 +3,7 @@ package com.prashant.prepvault.ui.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.prashant.prepvault.data.RoundWithCompany
+import com.prashant.prepvault.data.StreakRules
 import com.prashant.prepvault.data.Repository
 import com.prashant.prepvault.data.SubjectWithCounts
 import com.prashant.prepvault.data.Topic
@@ -26,6 +27,8 @@ data class HomeUiState(
     val oneLiner: OneLiner? = null,
     val subjects: List<SubjectWithCounts> = emptyList(),
     val weak: List<WeakSpots.Item> = emptyList(),
+    val streakDays: Int = 0,
+    val reviewsThisWeek: Int = 0,
 )
 
 class HomeViewModel(private val repository: Repository) : ViewModel() {
@@ -53,6 +56,13 @@ class HomeViewModel(private val repository: Repository) : ViewModel() {
             subjects = subjects,
         )
     }.combine(weak) { state, items -> state.copy(weak = items) }
+        .combine(repository.observeStudyDays()) { state, days ->
+            val today = LocalDate.now().toEpochDay()
+            state.copy(
+                streakDays = StreakRules.current(days, today),
+                reviewsThisWeek = StreakRules.lastWeek(days, today),
+            )
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
     /**

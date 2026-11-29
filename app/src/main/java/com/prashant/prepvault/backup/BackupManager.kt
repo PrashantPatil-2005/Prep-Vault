@@ -15,6 +15,7 @@ import com.prashant.prepvault.data.ProfileStore
 import com.prashant.prepvault.data.Reminder
 import com.prashant.prepvault.data.Round
 import com.prashant.prepvault.data.Spaced
+import com.prashant.prepvault.data.StudyDay
 import com.prashant.prepvault.data.Subject
 import com.prashant.prepvault.data.Topic
 import kotlinx.coroutines.Dispatchers
@@ -26,8 +27,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * Current backup format (v5): applications with rounds, reminders, problem confidence and
- * the profile. v2 to v4 files decode into this class too: missing `reminders` -> empty list,
+ * Current backup format (v5): applications with rounds, reminders, problem confidence, the
+ * profile and study days (older files keep the current streak). v2 to v4 files decode into this class too: missing `reminders` -> empty list,
  * missing problem `confidence` -> 3, missing `profile` -> null (import keeps the current one).
  * [version] keeps the file's own version so import knows what was included.
  */
@@ -43,7 +44,10 @@ data class Backup(
     val applicationFocus: List<ApplicationFocus>,
     val reminders: List<Reminder> = emptyList(),
     val profile: Profile? = null,
+    val studyDays: List<StudyDay> = emptyList(),
 ) {
+    val hasStudyDays: Boolean get() = version >= 5
+
     /** v1 and v2 backups have no reminders: import keeps the current ones. */
     val hasReminders: Boolean get() = version >= 3
 }
@@ -139,6 +143,7 @@ class BackupManager(
             applicationFocus = apps.allFocus(),
             reminders = db.reminderDao().all(),
             profile = profileStore.current,
+            studyDays = db.studyDao().all(),
         )
     }
 
@@ -179,6 +184,11 @@ class BackupManager(
             val appIds = backup.applications.map { it.id }.toSet()
             apps.upsertRounds(backup.rounds.filter { it.applicationId in appIds })
             apps.insertFocus(backup.applicationFocus.filter { it.applicationId in appIds && it.subjectId in subjectIds })
+
+            if (backup.hasStudyDays) {
+                db.studyDao().deleteAll()
+                db.studyDao().upsertAll(backup.studyDays)
+            }
 
             if (backup.hasReminders) {
                 db.reminderDao().deleteAll()

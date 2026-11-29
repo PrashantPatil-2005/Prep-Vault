@@ -7,6 +7,7 @@ import com.prashant.prepvault.data.Reminder
 import com.prashant.prepvault.data.ReminderKind
 import com.prashant.prepvault.data.RepeatType
 import com.prashant.prepvault.data.RoundStatus
+import com.prashant.prepvault.data.StudyDay
 import com.prashant.prepvault.data.Subject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -132,8 +133,12 @@ class BackupCodecTest {
             exportedAt = 1, subjects = listOf(Subject(1, "DSA")), topics = emptyList(), problems = emptyList(),
             applications = emptyList(), rounds = emptyList(), applicationFocus = emptyList(),
             profile = Profile("Asha", "IIT", "SDE", 5_000),
+            studyDays = listOf(StudyDay(20_000, 4)),
         )
-        assertEquals(original.profile, BackupCodec.decode(BackupCodec.encode(original)).profile)
+        val b = BackupCodec.decode(BackupCodec.encode(original))
+        assertEquals(original.profile, b.profile)
+        assertEquals(original.studyDays, b.studyDays)
+        assertTrue(b.hasStudyDays)
     }
 
     @Test fun v4_hasNoProfile() {
