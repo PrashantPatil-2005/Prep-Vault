@@ -19,6 +19,21 @@ object ProblemRules {
                 .thenBy { it.id },
         )
 
+    /**
+     * On the to-solve list: never solved, scheduled or reviewed (how imported problems start).
+     * Left out of revision sessions and readiness until it is touched.
+     */
+    fun isBacklog(problem: Problem): Boolean =
+        !problem.solved && problem.nextReview == null && problem.lastReviewed == null
+
+    /** Marking a to-solve problem as solved puts it into revision, due tomorrow. */
+    fun scheduleIfSolved(problem: Problem, now: Long = System.currentTimeMillis()): Problem =
+        if (problem.solved && problem.nextReview == null) {
+            problem.copy(nextReview = Spaced.newItemNextReview(now))
+        } else {
+            problem
+        }
+
     /** "Got it" / "Shaky": same stage, date and confidence rules as topics. */
     fun reviewed(problem: Problem, gotIt: Boolean, now: Long = System.currentTimeMillis()): Problem {
         val r = if (gotIt) Spaced.gotIt(problem.stage, problem.confidence, now) else Spaced.shaky(problem.confidence, now)
