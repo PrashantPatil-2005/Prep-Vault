@@ -194,4 +194,21 @@ Replaces the step 4 interview decisions above: one Application per company with 
   ignoring case (so a second "DSA", which drives problem revision, can't be created).
 - New subjects are not templated and are listed after the seeded ones. They appear everywhere subjects
   do (focus chips, revise picker, reminder links, backup).
-- Rename and delete are not offered yet.
+- Rename and delete: see "Profile and study features" below.
+
+## Profile and study features (app 1.4)
+- Profile: a local welcome screen on first open, not a login. Name required (40 max); college or
+  company, target role and goal date optional. Stored in SharedPreferences; edited from Settings.
+  Existing installs see the welcome screen once. Notification links wait until it is completed.
+- Backup v5 adds `profile` and `studyDays`. Older files keep the current profile and streak.
+- Subjects: long-press for Rename / Delete. Delete confirms and removes the subject's topics. DSA is
+  locked because problem revision finds it by name. Seeded subjects other than DSA can be removed.
+- Quick add: one "Title - one-liner" per line (spaces around the dash or |). Lines without it and
+  duplicate titles are counted and skipped.
+- Search: every word must appear; title matches first; problems open in their edit sheet.
+- Weak spots: confidence 1-2. Home lists five; the revise button runs all of them. Tapping a problem
+  row opens the DSA tab.
+- Streak: study_days(day, reviews), Room v5; only revise answers count. No history before 1.4.
+  A streak that reached yesterday still shows until today ends.
+- Readiness: average confidence of focus-subject topics (plus problems when DSA is a focus), mapped
+  so all 1s = 0% and all 5s = 100%. Topics without any rating change count as 3.
