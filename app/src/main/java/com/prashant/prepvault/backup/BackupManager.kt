@@ -10,6 +10,8 @@ import com.prashant.prepvault.data.LegacyInterview
 import com.prashant.prepvault.data.LegacyInterviewFocus
 import com.prashant.prepvault.data.LegacyInterviewMapping
 import com.prashant.prepvault.data.Problem
+import com.prashant.prepvault.data.Profile
+import com.prashant.prepvault.data.ProfileStore
 import com.prashant.prepvault.data.Reminder
 import com.prashant.prepvault.data.Round
 import com.prashant.prepvault.data.Spaced
@@ -24,10 +26,10 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * Current backup format (v4): applications with rounds, reminders, and problem confidence.
- * v2 and v3 files decode into this class too: missing `reminders` -> empty list, missing
- * problem `confidence` -> 3. [version] keeps the file's own version so import knows whether
- * reminders were included.
+ * Current backup format (v5): applications with rounds, reminders, problem confidence and
+ * the profile. v2 to v4 files decode into this class too: missing `reminders` -> empty list,
+ * missing problem `confidence` -> 3, missing `profile` -> null (import keeps the current one).
+ * [version] keeps the file's own version so import knows what was included.
  */
 @Serializable
 data class Backup(
@@ -40,6 +42,7 @@ data class Backup(
     val rounds: List<Round>,
     val applicationFocus: List<ApplicationFocus>,
     val reminders: List<Reminder> = emptyList(),
+    val profile: Profile? = null,
 ) {
     /** v1 and v2 backups have no reminders: import keeps the current ones. */
     val hasReminders: Boolean get() = version >= 3
@@ -92,7 +95,7 @@ object BackupCodec {
 
     fun encode(backup: Backup): String = json.encodeToString(Backup.serializer(), backup)
 
-    /** Parses v1 to v4 JSON into the current format. Out-of-range confidence is clamped to 1..5. */
+    /** Parses v1 to v5 JSON into the current format. Out-of-range confidence is clamped to 1..5. */
     fun decode(text: String): Backup {
         val version = try {
             json.parseToJsonElement(text).jsonObject["version"]?.jsonPrimitive?.int ?: 1
@@ -115,7 +118,11 @@ object BackupCodec {
 }
 
 /** JSON export/import of the whole database through Storage Access Framework URIs. */
-class BackupManager(private val context: Context, private val db: AppDatabase) {
+class BackupManager(
+    private val context: Context,
+    private val db: AppDatabase,
+    private val profileStore: ProfileStore,
+) {
     /** Held by import, export and auto backup so they never overlap. */
     val lock = BackupLock()
 
@@ -131,6 +138,7 @@ class BackupManager(private val context: Context, private val db: AppDatabase) {
             rounds = apps.allRounds(),
             applicationFocus = apps.allFocus(),
             reminders = db.reminderDao().all(),
+            profile = profileStore.current,
         )
     }
 
@@ -177,11 +185,12 @@ class BackupManager(private val context: Context, private val db: AppDatabase) {
                 db.reminderDao().upsertAll(backup.reminders)
             }
         }
+        backup.profile?.let(profileStore::save)
         return backup
     }
 
     companion object {
-        const val VERSION = 4
+        const val VERSION = 5
     }
 }
 

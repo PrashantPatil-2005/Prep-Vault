@@ -2,6 +2,7 @@ package com.prashant.prepvault.backup
 
 import com.prashant.prepvault.data.ApplicationStatus
 import com.prashant.prepvault.data.Problem
+import com.prashant.prepvault.data.Profile
 import com.prashant.prepvault.data.Reminder
 import com.prashant.prepvault.data.ReminderKind
 import com.prashant.prepvault.data.RepeatType
@@ -9,6 +10,7 @@ import com.prashant.prepvault.data.RoundStatus
 import com.prashant.prepvault.data.Subject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -121,8 +123,26 @@ class BackupCodecTest {
         )
         val text = BackupCodec.encode(original)
         val b = BackupCodec.decode(text)
-        assertEquals(4, b.version)
+        assertEquals(BackupManager.VERSION, b.version)
         assertEquals(original.problems, b.problems)
+    }
+
+    @Test fun v5_roundTripKeepsProfile() {
+        val original = Backup(
+            exportedAt = 1, subjects = listOf(Subject(1, "DSA")), topics = emptyList(), problems = emptyList(),
+            applications = emptyList(), rounds = emptyList(), applicationFocus = emptyList(),
+            profile = Profile("Asha", "IIT", "SDE", 5_000),
+        )
+        assertEquals(original.profile, BackupCodec.decode(BackupCodec.encode(original)).profile)
+    }
+
+    @Test fun v4_hasNoProfile() {
+        val b = BackupCodec.decode(
+            """{"version":4,"exportedAt":1,"subjects":$subjects,"topics":[],"problems":[],
+                "applications":[],"rounds":[],"applicationFocus":[],"reminders":[]}""",
+        )
+        assertNull(b.profile)
+        assertTrue(b.hasReminders)
     }
 
     @Test fun outOfRangeConfidence_isClamped() {
@@ -136,7 +156,7 @@ class BackupCodecTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun nextVersion_isRejected() {
-        BackupCodec.decode("""{"version":5,"exportedAt":1}""")
+        BackupCodec.decode("""{"version":${BackupManager.VERSION + 1},"exportedAt":1}""")
     }
 
     @Test(expected = IllegalArgumentException::class)

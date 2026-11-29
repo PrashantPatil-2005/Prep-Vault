@@ -99,7 +99,7 @@ private fun ReminderRow(reminder: Reminder, onClick: () -> Unit, onToggle: (Bool
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onDebug: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onDebug: () -> Unit, onProfile: () -> Unit) {
     val viewModel = appViewModel { SettingsViewModel(it.container) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val reminders by viewModel.reminderList.collectAsStateWithLifecycle()
@@ -154,6 +154,8 @@ fun SettingsScreen(onBack: () -> Unit, onDebug: () -> Unit) {
                     context.startActivity(intent)
                 }
             }
+
+            SettingRow("Profile", "Your name, target role and goal date", onClick = onProfile)
 
             Row(Modifier.padding(start = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 SectionLabel("Reminders", Modifier.weight(1f))

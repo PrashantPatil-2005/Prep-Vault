@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -26,7 +27,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.prashant.prepvault.PrepVaultApp
 import com.prashant.prepvault.notify.DeepLink
+import com.prashant.prepvault.ui.profile.ProfileScreen
 import com.prashant.prepvault.ui.components.RequestNotificationPermission
 import com.prashant.prepvault.ui.dsa.DsaScreen
 import com.prashant.prepvault.ui.dsa.DsaTab
@@ -65,6 +68,7 @@ import kotlin.reflect.KClass
 @Serializable data class ReviseSessionRoute(val source: String, val id: Long = 0, val deep: Boolean = false)
 @Serializable data object DebugNotificationsRoute
 @Serializable data object SettingsRoute
+@Serializable data object ProfileRoute
 
 private enum class Tab(
     val label: String,
@@ -73,7 +77,7 @@ private enum class Tab(
     /** Routes that highlight this tab: the tab root plus the screens opened from it. */
     val routeClasses: List<KClass<*>>,
 ) {
-    Home("Home", Icons.Filled.Home, HomeRoute, listOf(HomeRoute::class, SettingsRoute::class)),
+    Home("Home", Icons.Filled.Home, HomeRoute, listOf(HomeRoute::class, SettingsRoute::class, ProfileRoute::class)),
     Library(
         "Library", Icons.AutoMirrored.Filled.LibraryBooks, LibraryRoute,
         listOf(LibraryRoute::class, SubjectRoute::class, TopicEditRoute::class, TopicRoute::class),
@@ -159,6 +163,16 @@ fun PrepVaultNavHost(deepLink: DeepLink? = null, onDeepLinkHandled: () -> Unit =
                 SettingsScreen(
                     onBack = { navController.popBackStack() },
                     onDebug = { navController.navigate(DebugNotificationsRoute) },
+                    onProfile = { navController.navigate(ProfileRoute) },
+                )
+            }
+            composable<ProfileRoute> {
+                val app = LocalContext.current.applicationContext as PrepVaultApp
+                val store = app.container.profileStore
+                ProfileScreen(
+                    initial = store.current,
+                    onSave = { store.save(it); navController.popBackStack() },
+                    onBack = { navController.popBackStack() },
                 )
             }
             composable<LibraryRoute> {

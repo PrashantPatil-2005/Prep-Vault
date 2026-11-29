@@ -33,8 +33,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.prashant.prepvault.PrepVaultApp
+import com.prashant.prepvault.data.ProfileRules
 import com.prashant.prepvault.data.RoundWithCompany
 import com.prashant.prepvault.data.SubjectWithCounts
 import com.prashant.prepvault.ui.components.SectionLabel
@@ -55,6 +58,8 @@ fun HomeScreen(
 ) {
     val viewModel = appViewModel { HomeViewModel(it.container.repository) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val app = LocalContext.current.applicationContext as PrepVaultApp
+    val profile by app.container.profileStore.profile.collectAsStateWithLifecycle()
 
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
@@ -71,7 +76,23 @@ fun HomeScreen(
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("PrepVault", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        profile?.let { "Hi, ${ProfileRules.firstName(it.name)}" } ?: "PrepVault",
+                        style = MaterialTheme.typography.headlineMedium,
+                    )
+                    val details = listOfNotNull(
+                        profile?.targetRole?.takeIf { it.isNotBlank() },
+                        profile?.goalDate?.let { ProfileRules.goalText(it, now) },
+                    ).joinToString(" · ")
+                    if (details.isNotEmpty()) {
+                        Text(
+                            details,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
                 if (onSettings != null) {
                     IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
                 }
