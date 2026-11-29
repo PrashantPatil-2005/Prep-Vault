@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Badge
@@ -54,6 +55,7 @@ fun SubjectScreen(
     onBack: () -> Unit,
     onAddTopic: () -> Unit,
     onOpenTopic: (Long) -> Unit,
+    onQuickAdd: () -> Unit,
 ) {
     val viewModel = appViewModel("subject-$subjectId") { SubjectViewModel(it.container.repository, subjectId) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -65,6 +67,9 @@ fun SubjectScreen(
                 title = { Text(state.subject?.name ?: "") },
                 navigationIcon = { BackButton(onBack) },
                 actions = {
+                    IconButton(onClick = onQuickAdd) {
+                        Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = "Quick add")
+                    }
                     Box {
                         IconButton(onClick = { sortMenu = true }) {
                             Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Sort")

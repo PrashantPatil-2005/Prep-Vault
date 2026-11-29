@@ -40,6 +40,7 @@ import com.prashant.prepvault.ui.interviews.ApplicationDetailScreen
 import com.prashant.prepvault.ui.interviews.ApplicationEditScreen
 import com.prashant.prepvault.ui.interviews.ApplicationsScreen
 import com.prashant.prepvault.ui.library.LibraryScreen
+import com.prashant.prepvault.ui.library.QuickAddScreen
 import com.prashant.prepvault.ui.library.SubjectScreen
 import com.prashant.prepvault.ui.library.TopicDetailScreen
 import com.prashant.prepvault.ui.library.TopicEditScreen
@@ -69,6 +70,7 @@ import kotlin.reflect.KClass
 @Serializable data object DebugNotificationsRoute
 @Serializable data object SettingsRoute
 @Serializable data object ProfileRoute
+@Serializable data class QuickAddRoute(val subjectId: Long)
 
 private enum class Tab(
     val label: String,
@@ -80,7 +82,7 @@ private enum class Tab(
     Home("Home", Icons.Filled.Home, HomeRoute, listOf(HomeRoute::class, SettingsRoute::class, ProfileRoute::class)),
     Library(
         "Library", Icons.AutoMirrored.Filled.LibraryBooks, LibraryRoute,
-        listOf(LibraryRoute::class, SubjectRoute::class, TopicEditRoute::class, TopicRoute::class),
+        listOf(LibraryRoute::class, SubjectRoute::class, TopicEditRoute::class, TopicRoute::class, QuickAddRoute::class),
     ),
     Dsa("DSA", Icons.Filled.Code, DsaRoute(), listOf(DsaRoute::class)),
     Interviews(
@@ -185,6 +187,13 @@ fun PrepVaultNavHost(deepLink: DeepLink? = null, onDeepLinkHandled: () -> Unit =
                     onBack = { navController.popBackStack() },
                     onAddTopic = { navController.navigate(TopicEditRoute(route.subjectId)) },
                     onOpenTopic = { navController.navigate(TopicRoute(it)) },
+                    onQuickAdd = { navController.navigate(QuickAddRoute(route.subjectId)) },
+                )
+            }
+            composable<QuickAddRoute> { entry ->
+                QuickAddScreen(
+                    subjectId = entry.toRoute<QuickAddRoute>().subjectId,
+                    onDone = { navController.popBackStack() },
                 )
             }
             composable<TopicEditRoute> { entry ->

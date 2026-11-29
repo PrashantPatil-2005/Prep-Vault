@@ -39,6 +39,17 @@ class Repository(db: AppDatabase) {
     suspend fun addTopic(topic: Topic): Long =
         topics.insert(topic.copy(id = 0, stage = 0, nextReview = Spaced.newItemNextReview()))
 
+    /** Bulk add in one transaction; templated subjects get the template notes, like the form. */
+    suspend fun quickAddTopics(subjectId: Long, entries: List<QuickAdd.Entry>) {
+        val notes = if (subjects.get(subjectId)?.isTemplated == true) TEMPLATE_NOTES else ""
+        val due = Spaced.newItemNextReview()
+        topics.upsertAll(
+            entries.map {
+                Topic(subjectId = subjectId, title = it.title, oneLiner = it.oneLiner, shortNotes = notes, nextReview = due)
+            },
+        )
+    }
+
     suspend fun updateTopic(topic: Topic) = topics.update(topic)
     suspend fun deleteTopic(topic: Topic) = topics.delete(topic)
 
