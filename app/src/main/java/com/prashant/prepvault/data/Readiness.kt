@@ -19,7 +19,11 @@ data class Readiness(
             focus.forEach { subject ->
                 val own = topics.filter { it.subjectId == subject.id }.map { it.confidence } +
                     // Problems belong to DSA, the same rule revision uses.
-                    if (subject.name == "DSA") problems.map { it.confidence } else emptyList()
+                    if (subject.name == "DSA") {
+                        problems.filterNot(ProblemRules::isBacklog).map { it.confidence }
+                    } else {
+                        emptyList()
+                    }
                 if (own.isEmpty()) empty += subject.name
                 ratings += own
             }

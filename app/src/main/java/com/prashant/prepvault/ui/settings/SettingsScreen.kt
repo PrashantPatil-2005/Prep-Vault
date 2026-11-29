@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.prashant.prepvault.backup.AutoBackupFiles
+import com.prashant.prepvault.data.ContentPack
 import com.prashant.prepvault.data.Reminder
 import com.prashant.prepvault.data.ReminderSchedule
 import com.prashant.prepvault.notify.NotificationHelper
@@ -111,6 +112,10 @@ fun SettingsScreen(onBack: () -> Unit, onDebug: () -> Unit, onProfile: () -> Uni
     var editing by remember { mutableStateOf<Reminder?>(null) }
     var confirmImport by remember { mutableStateOf<android.net.Uri?>(null) }
     var versionTaps by remember { mutableIntStateOf(0) }
+    val pendingContent by viewModel.pendingContent.collectAsStateWithLifecycle()
+    val contentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(viewModel::previewContentFile)
+    }
     val notificationsOn = NotificationHelper.canPost(context)
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -173,6 +178,17 @@ fun SettingsScreen(onBack: () -> Unit, onDebug: () -> Unit, onProfile: () -> Uni
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
             SettingRow("Interview alerts", "3 days before at 7 PM, the day before at 8 PM, and 2 hours before each scheduled round")
+
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            SectionLabel("Study content", Modifier.padding(start = 16.dp, top = 8.dp))
+            SettingRow(
+                "Add starter content",
+                "Core CS topics and 75 classic DSA problems. Only adds what is missing.",
+                enabled = !state.busy,
+            ) { viewModel.previewStarterContent() }
+            SettingRow("Import content file", "Add your own topics from a text file", enabled = !state.busy) {
+                contentLauncher.launch(arrayOf("text/*", "application/octet-stream"))
+            }
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             SectionLabel("Backup", Modifier.padding(start = 16.dp, top = 8.dp))
@@ -244,6 +260,27 @@ fun SettingsScreen(onBack: () -> Unit, onDebug: () -> Unit, onProfile: () -> Uni
             onSave = viewModel::saveReminder,
             onDelete = { viewModel.deleteReminder(r) },
             onDismiss = { editing = null },
+        )
+    }
+
+    pendingContent?.let { pending ->
+        val plan = pending.plan
+        val lines = listOfNotNull(
+            "${plan.topics.size} topics and ${plan.problems.size} problems.",
+            plan.newSubjects.takeIf { it.isNotEmpty() }?.let { "New subjects: ${it.joinToString()}." },
+            plan.duplicates.takeIf { it > 0 }?.let { "$it already there, skipped." },
+            plan.invalid.takeIf { it > 0 }?.let { "$it lines couldn't be read." },
+            plan.topics.takeIf { it.isNotEmpty() }
+                ?.let { "About ${ContentPack.NEW_PER_DAY} new topics come due each day." },
+            plan.problems.takeIf { it.isNotEmpty() }
+                ?.let { "Problems wait in the DSA list until you mark them solved." },
+        )
+        ConfirmDialog(
+            title = "Add study content?",
+            text = lines.joinToString("\n"),
+            confirmLabel = "Add",
+            onConfirm = { viewModel.addContent(pending) },
+            onDismiss = viewModel::dismissContent,
         )
     }
 

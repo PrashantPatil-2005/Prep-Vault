@@ -6,6 +6,7 @@ import com.prashant.prepvault.backup.AutoBackup
 import com.prashant.prepvault.backup.AutoBackupStore
 import com.prashant.prepvault.backup.BackupManager
 import com.prashant.prepvault.data.AppDatabase
+import com.prashant.prepvault.data.ContentSource
 import com.prashant.prepvault.data.ProfileStore
 import com.prashant.prepvault.data.Repository
 import com.prashant.prepvault.notify.NotificationHelper
@@ -25,6 +26,7 @@ class AppContainer(context: Context) {
     val notifyPrefs: NotifyPrefs by lazy { NotifyPrefs(appContext) }
     val reminders: Reminders by lazy { Reminders(appContext, notifyPrefs) }
     val profileStore: ProfileStore by lazy { ProfileStore(appContext) }
+    val contentSource: ContentSource by lazy { ContentSource(appContext) }
     val backup: BackupManager by lazy { BackupManager(appContext, database, profileStore) }
     val autoBackup: AutoBackup by lazy { AutoBackup(appContext, AutoBackupStore(appContext), backup) }
 }

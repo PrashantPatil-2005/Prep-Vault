@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.prashant.prepvault.AppContainer
 import com.prashant.prepvault.backup.counts
+import com.prashant.prepvault.data.ContentPack
 import com.prashant.prepvault.data.LinkType
 import com.prashant.prepvault.data.Reminder
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +21,9 @@ data class SettingsUiState(
     /** One-shot message for a snackbar. */
     val message: String? = null,
 )
+
+/** A content import waiting for the user's yes. */
+data class PendingContent(val parsed: ContentPack.Parsed, val plan: ContentPack.Plan)
 
 /** Something a custom reminder can open. */
 data class LinkOption(val type: Int, val id: Long, val label: String)
@@ -109,6 +113,45 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         reminders.resyncAll(repository.allStates())
         reminders.syncAllReminders(repository.allReminders(), replace = true)
         "Imported ${backup.counts()}"
+    }
+
+    // ---- Study content ----
+
+    private val _pendingContent = MutableStateFlow<PendingContent?>(null)
+    val pendingContent: StateFlow<PendingContent?> = _pendingContent.asStateFlow()
+
+    fun previewStarterContent() = preview { container.contentSource.starter() }
+
+    fun previewContentFile(uri: Uri) = preview { container.contentSource.file(uri) }
+
+    private fun preview(read: suspend () -> ContentPack.Parsed) {
+        viewModelScope.launch {
+            try {
+                val parsed = read()
+                val plan = repository.planContent(parsed)
+                if (plan.isEmpty) {
+                    _state.update { it.copy(message = nothingToAdd(plan)) }
+                } else {
+                    _pendingContent.value = PendingContent(parsed, plan)
+                }
+            } catch (e: Exception) {
+                _state.update { it.copy(message = "Couldn't read the content: ${e.message ?: e.javaClass.simpleName}") }
+            }
+        }
+    }
+
+    fun dismissContent() {
+        _pendingContent.value = null
+    }
+
+    fun addContent(pending: PendingContent) = run("Adding content") {
+        val added = repository.importContent(pending.parsed)
+        "Added ${added.topics.size} topics and ${added.problems.size} problems"
+    }
+
+    private fun nothingToAdd(plan: ContentPack.Plan): String = when {
+        plan.duplicates > 0 -> "Nothing new: all ${plan.duplicates} items are already there"
+        else -> "No topics or problems found in that file"
     }
 
     fun messageShown() = _state.update { it.copy(message = null) }

@@ -1,12 +1,13 @@
 package com.prashant.prepvault.data
 
+import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 
 /** Single entry point for ViewModels. Thin wrapper over the DAOs plus spaced-revision logic. */
-class Repository(db: AppDatabase) {
+class Repository(private val db: AppDatabase) {
     private val subjects = db.subjectDao()
     private val topics = db.topicDao()
     private val problems = db.problemDao()
@@ -91,7 +92,47 @@ class Repository(db: AppDatabase) {
     suspend fun addProblem(problem: Problem): Long =
         problems.insert(problem.copy(id = 0, stage = 0, nextReview = Spaced.newItemNextReview()))
 
-    suspend fun updateProblem(problem: Problem) = problems.update(problem)
+    suspend fun updateProblem(problem: Problem) = problems.update(ProblemRules.scheduleIfSolved(problem))
+
+    // ---- Content packs ----
+
+    /** What importing [parsed] would add right now. */
+    suspend fun planContent(parsed: ContentPack.Parsed): ContentPack.Plan =
+        ContentPack.plan(parsed, subjects.all(), topics.all(), problems.all())
+
+    /**
+     * Adds what is missing, in one transaction; nothing existing is touched. Planned again here so
+     * a double tap can't add twice. Topics come due a few per day; problems start on the to-solve list.
+     */
+    suspend fun importContent(parsed: ContentPack.Parsed): ContentPack.Plan = db.withTransaction {
+        val plan = planContent(parsed)
+        plan.newSubjects.forEach { subjects.insert(Subject(name = it)) }
+        val ids = subjects.all().associate { it.name.lowercase() to it.id }
+        topics.upsertAll(
+            plan.topics.mapIndexed { i, t ->
+                Topic(
+                    subjectId = ids.getValue(t.subject.lowercase()),
+                    title = t.title,
+                    oneLiner = t.oneLiner,
+                    shortNotes = t.notes,
+                    nextReview = Spaced.startOfDay(ContentPack.dueInDays(i)),
+                )
+            },
+        )
+        // The DSA list shows newest first; insert backwards so the pack's first problem is on top.
+        problems.upsertAll(
+            plan.problems.asReversed().map {
+                Problem(
+                    title = it.title,
+                    pattern = it.pattern,
+                    difficulty = it.difficulty,
+                    link = it.link,
+                    insight = it.insight,
+                )
+            },
+        )
+        plan
+    }
     suspend fun deleteProblem(problem: Problem) = problems.delete(problem)
 
     suspend fun reviewProblem(problem: Problem, gotIt: Boolean) {
@@ -221,7 +262,7 @@ class Repository(db: AppDatabase) {
         val topicList = topics.forSubjectsRevisionOrder(subjectIds, cutoff)
         val dsaId = subjects.getByName("DSA")?.id
         val problemList = if (dsaId != null && dsaId in subjectIds) {
-            ProblemRules.queue(problems.all())
+            ProblemRules.queue(problems.all().filterNot(ProblemRules::isBacklog))
         } else {
             emptyList()
         }

@@ -12,7 +12,7 @@ class ReadinessTest {
     private fun t(subject: Long, confidence: Int) =
         Topic(subjectId = subject, title = "t", oneLiner = "x", confidence = confidence)
 
-    private fun p(confidence: Int) = Problem(title = "p", confidence = confidence)
+    private fun p(confidence: Int) = Problem(title = "p", confidence = confidence, solved = true)
 
     @Test fun nothingRated_hasNoPercent() {
         val r = Readiness.of(listOf(os), emptyList(), listOf(p(5)))
@@ -24,6 +24,12 @@ class ReadinessTest {
         assertEquals(0, Readiness.of(listOf(os), listOf(t(2, 1)), emptyList()).percent)
         assertEquals(100, Readiness.of(listOf(os), listOf(t(2, 5)), emptyList()).percent)
         assertEquals(50, Readiness.of(listOf(os), listOf(t(2, 3)), emptyList()).percent)
+    }
+
+    @Test fun toSolveProblemsDoNotCount() {
+        val r = Readiness.of(listOf(dsa), emptyList(), listOf(Problem(title = "p")))
+        assertNull(r.percent)
+        assertEquals(listOf("DSA"), r.emptySubjects)
     }
 
     @Test fun problemsCountOnlyWhenDsaIsAFocus_andOtherSubjectsAreIgnored() {
