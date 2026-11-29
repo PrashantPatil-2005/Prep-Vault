@@ -188,3 +188,10 @@ Replaces the step 4 interview decisions above: one Application per company with 
   due date (unscheduled last); ties on both go to least recently reviewed, then id.
 - One entry point, ProblemRules.queue(), used by "Everything due", DSA subject and application
   sessions and the DSA Due tab. Topics keep their SQL due-first order.
+
+## Add subjects
+- + in the Library header opens a name-only dialog. Names are trimmed, up to 40 characters and unique
+  ignoring case (so a second "DSA", which drives problem revision, can't be created).
+- New subjects are not templated and are listed after the seeded ones. They appear everywhere subjects
+  do (focus chips, revise picker, reminder links, backup).
+- Rename and delete are not offered yet.
