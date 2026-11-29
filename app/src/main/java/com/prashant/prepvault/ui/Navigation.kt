@@ -162,6 +162,8 @@ fun PrepVaultNavHost(deepLink: DeepLink? = null, onDeepLinkHandled: () -> Unit =
                     onOpenSubject = { navController.navigate(SubjectRoute(it)) },
                     onSettings = { navController.navigate(SettingsRoute) },
                     onSearch = { navController.navigate(SearchRoute) },
+                    onReviseWeak = { navController.navigate(ReviseSessionRoute(ReviseSource.WEAK)) },
+                    onOpenDsa = { navController.navigate(DsaRoute()) },
                 )
             }
             composable<SearchRoute> {

@@ -16,6 +16,7 @@ object ReviseSource {
     const val DUE = "due"
     const val SUBJECT = "subject"
     const val APPLICATION = "application"
+    const val WEAK = "weak"
 }
 
 data class RevisePickerUiState(

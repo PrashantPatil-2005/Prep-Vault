@@ -6,6 +6,7 @@ import com.prashant.prepvault.data.RoundWithCompany
 import com.prashant.prepvault.data.Repository
 import com.prashant.prepvault.data.SubjectWithCounts
 import com.prashant.prepvault.data.Topic
+import com.prashant.prepvault.data.WeakSpots
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -24,6 +25,7 @@ data class HomeUiState(
     val dueProblems: Int = 0,
     val oneLiner: OneLiner? = null,
     val subjects: List<SubjectWithCounts> = emptyList(),
+    val weak: List<WeakSpots.Item> = emptyList(),
 )
 
 class HomeViewModel(private val repository: Repository) : ViewModel() {
@@ -32,6 +34,8 @@ class HomeViewModel(private val repository: Repository) : ViewModel() {
     init {
         refreshOneLiner()
     }
+
+    private val weak = combine(repository.observeAllTopics(), repository.observeProblems(), WeakSpots::list)
 
     val uiState: StateFlow<HomeUiState> = combine(
         repository.observeScheduledRounds(),
@@ -48,7 +52,8 @@ class HomeViewModel(private val repository: Repository) : ViewModel() {
             oneLiner = line,
             subjects = subjects,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
+    }.combine(weak) { state, items -> state.copy(weak = items) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
     /**
      * Today's one-liner: picked from due or low-confidence topics (any topic as fallback),

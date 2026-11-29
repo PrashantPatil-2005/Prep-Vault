@@ -61,6 +61,7 @@ class ReviseSessionViewModel(
                     val subject = repository.getSubject(id)
                     "Revise · ${subject?.name ?: "subject"}" to repository.revisionQueueForSubject(id)
                 }
+                ReviseSource.WEAK -> "Weak spots" to repository.revisionQueueWeak()
                 else -> "Everything due" to repository.revisionQueueDue()
             }
             val names = repository.allSubjects().associate { it.id to it.name }

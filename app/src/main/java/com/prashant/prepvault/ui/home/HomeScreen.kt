@@ -41,6 +41,7 @@ import com.prashant.prepvault.PrepVaultApp
 import com.prashant.prepvault.data.ProfileRules
 import com.prashant.prepvault.data.RoundWithCompany
 import com.prashant.prepvault.data.SubjectWithCounts
+import com.prashant.prepvault.data.WeakSpots
 import com.prashant.prepvault.ui.components.SectionLabel
 import com.prashant.prepvault.ui.components.appViewModel
 import com.prashant.prepvault.ui.components.formatCountdown
@@ -57,6 +58,8 @@ fun HomeScreen(
     onOpenSubject: (Long) -> Unit,
     onSettings: () -> Unit,
     onSearch: () -> Unit,
+    onReviseWeak: () -> Unit,
+    onOpenDsa: () -> Unit,
 ) {
     val viewModel = appViewModel { HomeViewModel(it.container.repository) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -151,6 +154,9 @@ fun HomeScreen(
                 }
             }
         }
+        if (state.weak.isNotEmpty()) {
+            item { WeakSpotsCard(state.weak, onReviseWeak, onOpenTopic, onOpenDsaDue = onOpenDsa) }
+        }
         item { SectionLabel("Progress (topics done)", Modifier.padding(top = 4.dp)) }
         val withTopics = state.subjects.filter { it.topicCount > 0 }
         if (withTopics.isEmpty() && !state.loading) {
@@ -163,6 +169,35 @@ fun HomeScreen(
             }
         }
         items(withTopics, key = { it.id }) { SubjectProgress(it, onClick = { onOpenSubject(it.id) }) }
+    }
+}
+
+@Composable
+private fun WeakSpotsCard(
+    items: List<WeakSpots.Item>,
+    onRevise: () -> Unit,
+    onOpenTopic: (Long) -> Unit,
+    onOpenDsaDue: () -> Unit,
+) {
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Weak spots (${items.size})", style = MaterialTheme.typography.titleMedium)
+            items.take(5).forEach { item ->
+                Row(
+                    Modifier.fillMaxWidth()
+                        .clickable { if (item.isProblem) onOpenDsaDue() else onOpenTopic(item.id) }
+                        .padding(vertical = 6.dp),
+                ) {
+                    Text(item.title, modifier = Modifier.weight(1f), maxLines = 1)
+                    Text(
+                        "${if (item.isProblem) "DSA" else "Topic"} · ${item.confidence}/5",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+            Button(onClick = onRevise, modifier = Modifier.padding(top = 4.dp)) { Text("Revise weak spots") }
+        }
     }
 }
 

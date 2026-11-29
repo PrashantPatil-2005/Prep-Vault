@@ -195,6 +195,10 @@ class Repository(db: AppDatabase) {
     suspend fun revisionQueueForSubject(subjectId: Long): Pair<List<Topic>, List<Problem>> =
         revisionQueueForSubjects(listOf(subjectId))
 
+    /** Everything rated 1 or 2, due or not. */
+    suspend fun revisionQueueWeak(): Pair<List<Topic>, List<Problem>> =
+        WeakSpots.topics(topics.all()) to ProblemRules.queue(WeakSpots.problems(problems.all()))
+
     /** Everything due today: due topics then due problems, each in revision order. */
     suspend fun revisionQueueDue(): Pair<List<Topic>, List<Problem>> {
         val cutoff = Spaced.dueCutoff()
