@@ -29,6 +29,7 @@ class Repository(db: AppDatabase) {
     // ---- Topics ----
     fun observeTopics(subjectId: Long): Flow<List<Topic>> = topics.observeBySubject(subjectId)
     fun observeTopic(id: Long): Flow<Topic?> = topics.observe(id)
+    fun observeAllTopics(): Flow<List<Topic>> = topics.observeEverything()
     fun observeDueTopics(): Flow<List<Topic>> = topics.observeDue(Spaced.dueCutoff())
     suspend fun getTopic(id: Long): Topic? = topics.get(id)
 

@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.CircularProgressIndicator
@@ -45,6 +46,7 @@ import com.prashant.prepvault.ui.components.ConfirmDialog
 @Composable
 fun LibraryScreen(
     onOpenSubject: (Long) -> Unit,
+    onSearch: () -> Unit,
     viewModel: LibraryViewModel = viewModel(factory = LibraryViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -58,6 +60,7 @@ fun LibraryScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Library", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            IconButton(onClick = onSearch) { Icon(Icons.Filled.Search, contentDescription = "Search") }
             IconButton(onClick = { adding = true }, enabled = !state.loading) {
                 Icon(Icons.Filled.Add, contentDescription = "Add subject")
             }

@@ -45,6 +45,7 @@ import com.prashant.prepvault.ui.library.SubjectScreen
 import com.prashant.prepvault.ui.library.TopicDetailScreen
 import com.prashant.prepvault.ui.library.TopicEditScreen
 import com.prashant.prepvault.ui.revise.ReviseScreen
+import com.prashant.prepvault.ui.search.SearchScreen
 import com.prashant.prepvault.ui.revise.ReviseSessionScreen
 import com.prashant.prepvault.ui.revise.ReviseSource
 import kotlinx.serialization.Serializable
@@ -71,6 +72,7 @@ import kotlin.reflect.KClass
 @Serializable data object SettingsRoute
 @Serializable data object ProfileRoute
 @Serializable data class QuickAddRoute(val subjectId: Long)
+@Serializable data object SearchRoute
 
 private enum class Tab(
     val label: String,
@@ -79,7 +81,7 @@ private enum class Tab(
     /** Routes that highlight this tab: the tab root plus the screens opened from it. */
     val routeClasses: List<KClass<*>>,
 ) {
-    Home("Home", Icons.Filled.Home, HomeRoute, listOf(HomeRoute::class, SettingsRoute::class, ProfileRoute::class)),
+    Home("Home", Icons.Filled.Home, HomeRoute, listOf(HomeRoute::class, SettingsRoute::class, ProfileRoute::class, SearchRoute::class)),
     Library(
         "Library", Icons.AutoMirrored.Filled.LibraryBooks, LibraryRoute,
         listOf(LibraryRoute::class, SubjectRoute::class, TopicEditRoute::class, TopicRoute::class, QuickAddRoute::class),
@@ -159,6 +161,15 @@ fun PrepVaultNavHost(deepLink: DeepLink? = null, onDeepLinkHandled: () -> Unit =
                     onOpenTopic = { navController.navigate(TopicRoute(it)) },
                     onOpenSubject = { navController.navigate(SubjectRoute(it)) },
                     onSettings = { navController.navigate(SettingsRoute) },
+                    onSearch = { navController.navigate(SearchRoute) },
+                )
+            }
+            composable<SearchRoute> {
+                SearchScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenSubject = { navController.navigate(SubjectRoute(it)) },
+                    onOpenTopic = { navController.navigate(TopicRoute(it)) },
+                    onOpenApplication = { navController.navigate(ApplicationRoute(it)) },
                 )
             }
             composable<SettingsRoute> {
@@ -178,7 +189,10 @@ fun PrepVaultNavHost(deepLink: DeepLink? = null, onDeepLinkHandled: () -> Unit =
                 )
             }
             composable<LibraryRoute> {
-                LibraryScreen(onOpenSubject = { navController.navigate(SubjectRoute(it)) })
+                LibraryScreen(
+                    onOpenSubject = { navController.navigate(SubjectRoute(it)) },
+                    onSearch = { navController.navigate(SearchRoute) },
+                )
             }
             composable<SubjectRoute> { entry ->
                 val route = entry.toRoute<SubjectRoute>()

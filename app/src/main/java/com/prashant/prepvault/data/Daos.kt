@@ -111,6 +111,9 @@ interface TopicDao {
     )
     suspend fun oneLinerCandidates(cutoff: Long): List<Topic>
 
+    @Query("SELECT * FROM topics")
+    fun observeEverything(): Flow<List<Topic>>
+
     @Query("SELECT * FROM topics ORDER BY RANDOM() LIMIT 1")
     suspend fun random(): Topic?
 
