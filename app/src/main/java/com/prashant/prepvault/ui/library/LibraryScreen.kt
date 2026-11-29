@@ -1,6 +1,6 @@
 package com.prashant.prepvault.ui.library
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +17,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.prashant.prepvault.data.SubjectRules
 import com.prashant.prepvault.data.SubjectWithCounts
+import com.prashant.prepvault.ui.components.ConfirmDialog
 
 @Composable
 fun LibraryScreen(
@@ -45,6 +49,8 @@ fun LibraryScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var adding by rememberSaveable { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf<SubjectWithCounts?>(null) }
+    var deleting by remember { mutableStateOf<SubjectWithCounts?>(null) }
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -66,31 +72,68 @@ fun LibraryScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(state.subjects, key = { it.id }) { subject ->
-                    SubjectRow(subject, onClick = { onOpenSubject(subject.id) })
+                    SubjectRow(
+                        subject,
+                        onClick = { onOpenSubject(subject.id) },
+                        onRename = { renaming = subject },
+                        onDelete = { deleting = subject },
+                    )
                 }
             }
         }
     }
 
     if (adding) {
-        AddSubjectDialog(
+        SubjectNameDialog(
+            title = "New subject",
+            confirmLabel = "Add",
+            initial = "",
             existing = state.subjects.map { it.name },
-            onAdd = viewModel::addSubject,
+            onConfirm = viewModel::addSubject,
             onDismiss = { adding = false },
+        )
+    }
+    renaming?.let { subject ->
+        SubjectNameDialog(
+            title = "Rename subject",
+            confirmLabel = "Save",
+            initial = subject.name,
+            existing = state.subjects.filter { it.id != subject.id }.map { it.name },
+            onConfirm = { viewModel.renameSubject(subject.id, it) },
+            onDismiss = { renaming = null },
+        )
+    }
+    deleting?.let { subject ->
+        ConfirmDialog(
+            title = "Delete ${subject.name}?",
+            text = if (subject.topicCount == 0) {
+                "This subject has no topics."
+            } else {
+                "Its ${subject.topicCount} topic(s) will be deleted too. This can't be undone."
+            },
+            onConfirm = { viewModel.deleteSubject(subject.id) },
+            onDismiss = { deleting = null },
         )
     }
 }
 
 @Composable
-private fun AddSubjectDialog(existing: List<String>, onAdd: (String) -> Unit, onDismiss: () -> Unit) {
-    var name by rememberSaveable { mutableStateOf("") }
+private fun SubjectNameDialog(
+    title: String,
+    confirmLabel: String,
+    initial: String,
+    existing: List<String>,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var name by rememberSaveable { mutableStateOf(initial) }
     val error = SubjectRules.nameError(name, existing)
     // Don't complain before anything is typed.
     val shownError = error.takeIf { name.isNotEmpty() }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New subject") },
+        title = { Text(title) },
         text = {
             OutlinedTextField(
                 value = name,
@@ -103,16 +146,24 @@ private fun AddSubjectDialog(existing: List<String>, onAdd: (String) -> Unit, on
             )
         },
         confirmButton = {
-            TextButton(onClick = { onDismiss(); onAdd(name) }, enabled = error == null) { Text("Add") }
+            TextButton(onClick = { onDismiss(); onConfirm(name) }, enabled = error == null) { Text(confirmLabel) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
 
 @Composable
-private fun SubjectRow(subject: SubjectWithCounts, onClick: () -> Unit) {
+private fun SubjectRow(subject: SubjectWithCounts, onClick: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
     val topics = if (subject.topicCount == 1) "1 topic" else "${subject.topicCount} topics"
-    ElevatedCard(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    var menu by remember { mutableStateOf(false) }
+    val locked = SubjectRules.isLocked(subject.name)
+    ElevatedCard(
+        Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = { if (!locked) menu = true }),
+    ) {
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; onRename() })
+            DropdownMenuItem(text = { Text("Delete") }, onClick = { menu = false; onDelete() })
+        }
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,

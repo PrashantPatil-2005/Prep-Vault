@@ -22,6 +22,10 @@ class Repository(db: AppDatabase) {
         subjects.insert(Subject(name = name.trim(), isTemplated = isTemplated))
     suspend fun deleteSubject(subject: Subject) = subjects.delete(subject)
 
+    suspend fun renameSubject(id: Long, name: String) {
+        subjects.get(id)?.let { subjects.update(it.copy(name = name)) }
+    }
+
     // ---- Topics ----
     fun observeTopics(subjectId: Long): Flow<List<Topic>> = topics.observeBySubject(subjectId)
     fun observeTopic(id: Long): Flow<Topic?> = topics.observe(id)

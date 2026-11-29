@@ -4,6 +4,9 @@ package com.prashant.prepvault.data
 object SubjectRules {
     const val MAX_NAME_LENGTH = 40
 
+    /** DSA is found by name to pull problems into revision, so it can't be renamed or deleted. */
+    fun isLocked(name: String): Boolean = name.equals("DSA", ignoreCase = true)
+
     /** Trimmed, with runs of spaces collapsed. */
     fun clean(name: String): String = name.trim().replace(Regex("\\s+"), " ")
 

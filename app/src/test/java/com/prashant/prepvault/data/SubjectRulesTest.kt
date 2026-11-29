@@ -8,6 +8,11 @@ import org.junit.Test
 class SubjectRulesTest {
     private val existing = listOf("DSA", "OS", "System Design")
 
+    @Test fun onlyDsaIsLocked() {
+        assert(SubjectRules.isLocked("dsa"))
+        assert(!SubjectRules.isLocked("OS"))
+    }
+
     @Test fun newName_isAccepted() = assertNull(SubjectRules.nameError("Compilers", existing))
 
     @Test fun blank_isRejected() = assertNotNull(SubjectRules.nameError("   ", existing))

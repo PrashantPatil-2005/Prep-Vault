@@ -31,6 +31,25 @@ class LibraryViewModel(private val repository: Repository) : ViewModel() {
         }
     }
 
+    fun renameSubject(id: Long, name: String) {
+        viewModelScope.launch {
+            val others = repository.allSubjects()
+            val current = others.firstOrNull { it.id == id } ?: return@launch
+            if (SubjectRules.isLocked(current.name)) return@launch
+            if (SubjectRules.nameError(name, others.filter { it.id != id }.map { it.name }) == null) {
+                repository.renameSubject(id, SubjectRules.clean(name))
+            }
+        }
+    }
+
+    /** Also removes the subject's topics (database cascade). */
+    fun deleteSubject(id: Long) {
+        viewModelScope.launch {
+            val subject = repository.getSubject(id) ?: return@launch
+            if (!SubjectRules.isLocked(subject.name)) repository.deleteSubject(subject)
+        }
+    }
+
     val uiState: StateFlow<LibraryUiState> = repository.observeSubjectsWithCounts()
         .map { LibraryUiState(loading = false, subjects = it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
