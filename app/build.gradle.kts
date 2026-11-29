@@ -35,8 +35,9 @@ android {
         // 4 / 1.3: DSA problem confidence (Room v4).
         // 5 / 1.4: profile, quick add, search, weak spots, streak (Room v5), readiness.
         // 6 / 1.5: own colour design.
-        versionCode = 6
-        versionName = "1.5"
+        // 7 / 1.6: study content packs.
+        versionCode = 7
+        versionName = "1.6"
     }
 
     signingConfigs {

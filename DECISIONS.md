@@ -223,3 +223,14 @@ Replaces the step 4 interview decisions above: one Application per company with 
   green = good, orange = due, blue = in progress.
 - Colour is never the only signal: every tag keeps its text. Contrast is unit-tested at WCAG AA 4.5.
 - All in ui/theme (Color, Accent) and ui/components/Colorful. No new dependency.
+
+## Study content (app 1.6)
+- Plain-text packs (format in data/ContentPack). Starter packs ship in assets/content, so the app
+  stays offline. Settings can also import a file of the same format.
+- Import only adds. Same title in the same subject (problems: same title) is skipped, ignoring case.
+- Starter text was written for this app; topic coverage was checked against common interview lists.
+  Problem titles and links are the Blind 75 list (a few are LeetCode premium).
+- Projects and Research get no starter content: only the user knows that work.
+- New topics come due 10 a day, one subject after another, not all tomorrow.
+- Imported problems are "to solve" (unsolved, never scheduled or reviewed): not due, left out of
+  subject and application revision and out of readiness until marked solved or reviewed.
